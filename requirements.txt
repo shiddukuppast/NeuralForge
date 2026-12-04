@@ -1,0 +1,41 @@
+# NeuralForge - Python dependencies
+# Recommended: Python 3.10 or 3.11 on Windows
+# Install CPU-only PyTorch separately using setup_env.bat before this file.
+
+# Core ML / Transformer fine-tuning
+transformers==4.48.3
+datasets==3.2.0
+tokenizers==0.21.0
+accelerate==1.3.0
+peft==0.14.0
+trl==0.14.0
+safetensors==0.5.2
+
+# Embeddings and RAG
+sentence-transformers==3.4.1
+qdrant-client==1.13.2
+
+# Backend API
+fastapi==0.115.8
+uvicorn[standard]==0.34.0
+pydantic==2.10.6
+python-multipart==0.0.20
+
+# Document processing
+pypdf==5.3.0
+python-docx==1.1.2
+
+# Data handling and evaluation
+numpy==1.26.4
+pandas==2.2.3
+scikit-learn==1.6.1
+evaluate==0.4.3
+
+# Visualization and experiment tracking
+matplotlib==3.10.0
+plotly==6.0.0
+tensorboard==2.18.0
+
+# Utilities
+tqdm==4.67.1
+python-dotenv==1.0.1
