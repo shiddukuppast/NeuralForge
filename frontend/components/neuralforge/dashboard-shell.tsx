@@ -78,11 +78,17 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   } = useChat()
   const { showToast } = useToast()
 
-  const [collapsed, setCollapsed] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
+
+  const toggleSidebar = () => {
+    setMenuOpenId(null)
+    setRenamingId(null)
+    setIsCollapsed((previous) => !previous)
+  }
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -90,10 +96,23 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     }
   }, [isLoading, isAuthenticated, router])
 
+  // Prevent background scrolling when mobile drawer is open
+  useEffect(() => {
+    if (!mobileOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [mobileOpen])
+
   const grouped = useMemo(
     () => groupConversations(conversations),
     [conversations],
   )
+
+  // Mobile drawer always renders expanded; desktop obeys isCollapsed
+  const isRailCollapsed = isCollapsed && !mobileOpen
 
   const handleNewChat = () => {
     createNewChat()
@@ -133,7 +152,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   if (isLoading || !isAuthenticated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#080B12]">
+      <div className="flex h-dvh items-center justify-center bg-[#080B12]">
         <div className="flex items-center gap-2.5 text-xs text-[#94A3B8]">
           <span className="h-2 w-2 animate-pulse rounded-full bg-[#7965F5]" />
           Loading NeuralForge workspace...
@@ -150,7 +169,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         : 'Chat Workspace'
 
   return (
-    <div className="flex min-h-screen bg-[#080B12] text-[#F1F5F9]">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#080B12] text-[#F1F5F9]">
       {/* Mobile backdrop */}
       <AnimatePresence>
         {mobileOpen && (
@@ -158,7 +177,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.2 }}
             className="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs md:hidden"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
@@ -166,58 +185,96 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Left Sidebar */}
+      {/* Left Sidebar: Fixed h-dvh, 3 independent flex sections */}
       <aside
         aria-label="Chat navigation sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[#222C3D]/80 bg-[#0B0F18] transition-all duration-200 md:static ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-dvh shrink-0 flex-col overflow-x-hidden border-r border-[#222C3D]/80 bg-[#0B0F18] transition-[width,transform] duration-300 ease-in-out md:static ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        } ${collapsed ? 'md:w-0 md:overflow-hidden md:border-r-0' : 'w-64'}`}
+        } ${isRailCollapsed ? 'w-[260px] md:w-[72px]' : 'w-[260px]'}`}
       >
-        {/* Top: Logo + Collapse */}
-        <div className="flex h-[52px] items-center justify-between px-4">
-          <Brand />
-          <div className="flex items-center gap-1">
+        {/* A. HEADER SECTION (Static, never scrolls) */}
+        <div className="shrink-0 border-b border-[#222C3D]/60 px-3 pt-3 pb-3">
+          <div
+            className={`flex transition-all duration-300 ease-in-out ${
+              isRailCollapsed
+                ? 'flex-col items-center gap-2'
+                : 'flex-row items-center justify-between px-1'
+            }`}
+          >
+            <Brand compact={isRailCollapsed} />
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-label={isRailCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                title={isRailCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="hidden h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#111827] hover:text-[#F1F5F9] transition-colors md:inline-flex"
+              >
+                {isRailCollapsed ? (
+                  <PanelLeftOpen size={15} />
+                ) : (
+                  <PanelLeftClose size={15} />
+                )}
+              </button>
+
+              {!isRailCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close sidebar"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#111827] hover:text-[#F1F5F9] md:hidden"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex justify-center">
             <button
               type="button"
-              onClick={() => setCollapsed(true)}
-              aria-label="Collapse sidebar"
-              className="hidden rounded-md p-1.5 text-[#64748B] hover:bg-[#111827] hover:text-[#F1F5F9] transition-colors md:inline-flex"
+              onClick={handleNewChat}
+              title="New Chat"
+              aria-label="New Chat"
+              className={`flex items-center justify-center rounded-lg border border-[#222C3D] bg-[#111827] text-xs font-medium text-[#F1F5F9] hover:border-[#7965F5]/50 hover:bg-[#161E2D] transition-all duration-200 ${
+                isRailCollapsed ? 'h-9 w-9 p-0' : 'w-full gap-2 px-3 py-2'
+              }`}
             >
-              <PanelLeftClose size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              aria-label="Close sidebar"
-              className="rounded-md p-1.5 text-[#64748B] hover:bg-[#111827] hover:text-[#F1F5F9] md:hidden"
-            >
-              <X size={15} />
+              <Plus size={15} className="shrink-0 text-[#9e8cfc]" />
+              <span
+                className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
+                  isRailCollapsed
+                    ? 'max-w-0 opacity-0'
+                    : 'max-w-[120px] opacity-100'
+                }`}
+              >
+                New Chat
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Compact New Chat button */}
-        <div className="px-3 pb-2 pt-1">
-          <button
-            type="button"
-            onClick={handleNewChat}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#222C3D] bg-[#111827] px-3 py-2 text-xs font-medium text-[#F1F5F9] hover:border-[#7965F5]/50 hover:bg-[#161E2D] transition-colors"
-          >
-            <Plus size={14} className="text-[#9e8cfc]" />
-            New Chat
-          </button>
-        </div>
-
-        {/* Conversation History */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-2">
+        {/* B. CONVERSATION HISTORY (Only scrollable section) */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2">
           {grouped.length === 0 ? (
-            <div className="px-3 py-8 text-center text-xs text-[#64748B]">
+            <div
+              className={`px-2 py-8 text-center text-xs text-[#64748B] transition-opacity duration-200 ${
+                isRailCollapsed ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
               No conversations yet.
             </div>
           ) : (
             grouped.map((group) => (
               <div key={group.label} className="mt-3 first:mt-1">
-                <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <div
+                  className={`overflow-hidden px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] transition-all duration-200 ${
+                    isRailCollapsed
+                      ? 'max-h-0 pb-0 opacity-0'
+                      : 'max-h-6 pb-1.5 opacity-100'
+                  }`}
+                >
                   {group.label}
                 </div>
                 <div className="space-y-0.5">
@@ -229,7 +286,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
                     return (
                       <div key={conv.id} className="relative">
-                        {isRenaming ? (
+                        {isRenaming && !isRailCollapsed ? (
                           <div className="flex items-center gap-1 rounded-lg border border-[#7965F5] bg-[#111827] px-2 py-1.5">
                             <input
                               type="text"
@@ -253,7 +310,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                           </div>
                         ) : (
                           <div
-                            className={`group flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                            className={`group flex items-center rounded-lg text-xs transition-colors ${
+                              isRailCollapsed
+                                ? 'justify-center px-1 py-2'
+                                : 'gap-2 px-2.5 py-2'
+                            } ${
                               isActive
                                 ? 'bg-[#161E2D] text-[#F1F5F9]'
                                 : 'text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9]'
@@ -262,15 +323,27 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                             <button
                               type="button"
                               onClick={() => handleSelectConversation(conv.id)}
-                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                              title={conv.title}
+                              aria-label={conv.title}
+                              className={`flex min-w-0 items-center text-left ${
+                                isRailCollapsed
+                                  ? 'justify-center'
+                                  : 'flex-1 gap-2'
+                              }`}
                             >
                               <MessageSquare
-                                size={13}
+                                size={14}
                                 className={`shrink-0 ${
                                   isActive ? 'text-[#7965F5]' : 'text-[#64748B]'
                                 }`}
                               />
-                              <div className="min-w-0 flex-1">
+                              <div
+                                className={`min-w-0 overflow-hidden transition-all duration-200 ${
+                                  isRailCollapsed
+                                    ? 'max-w-0 opacity-0'
+                                    : 'flex-1 opacity-100'
+                                }`}
+                              >
                                 <div className="truncate font-medium">
                                   {conv.title}
                                 </div>
@@ -280,22 +353,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                               </div>
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setMenuOpenId(isMenuOpen ? null : conv.id)
-                              }}
-                              aria-label={`Actions for ${conv.title}`}
-                              className="rounded p-1 text-[#64748B] opacity-0 group-hover:opacity-100 hover:bg-[#161E2D] hover:text-[#F1F5F9] transition-opacity"
-                            >
-                              <MoreHorizontal size={13} />
-                            </button>
+                            {!isRailCollapsed && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setMenuOpenId(isMenuOpen ? null : conv.id)
+                                }}
+                                aria-label={`Actions for ${conv.title}`}
+                                className="rounded p-1 text-[#64748B] opacity-0 group-hover:opacity-100 hover:bg-[#161E2D] hover:text-[#F1F5F9] transition-opacity"
+                              >
+                                <MoreHorizontal size={13} />
+                              </button>
+                            )}
                           </div>
                         )}
 
                         <AnimatePresence>
-                          {isMenuOpen && (
+                          {isMenuOpen && !isRailCollapsed && (
                             <motion.div
                               initial={{ opacity: 0, scale: 0.96, y: -4 }}
                               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -333,100 +408,150 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        {/* Bottom: Clean separators + Model Info, Settings, User Profile */}
-        <div className="border-t border-[#222C3D]/80 p-2.5 space-y-0.5">
+        {/* C. FOOTER SECTION (Static, never scrolls) */}
+        <div className="shrink-0 border-t border-[#222C3D]/80 p-2.5 space-y-0.5">
           <Link
             href="/dashboard/model"
             onClick={() => setMobileOpen(false)}
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+            title="Model Information"
+            className={`flex items-center rounded-lg py-2 text-xs font-medium transition-colors ${
+              isRailCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
+            } ${
               pathname === '/dashboard/model'
                 ? 'bg-[#161E2D] text-[#F1F5F9]'
                 : 'text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9]'
             }`}
           >
-            <Cpu size={14} />
-            Model Information
+            <Cpu size={15} className="shrink-0" />
+            <span
+              className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
+                isRailCollapsed
+                  ? 'max-w-0 opacity-0'
+                  : 'max-w-[160px] opacity-100'
+              }`}
+            >
+              Model Information
+            </span>
           </Link>
 
           <Link
             href="/dashboard/settings"
             onClick={() => setMobileOpen(false)}
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+            title="Settings"
+            className={`flex items-center rounded-lg py-2 text-xs font-medium transition-colors ${
+              isRailCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
+            } ${
               pathname === '/dashboard/settings'
                 ? 'bg-[#161E2D] text-[#F1F5F9]'
                 : 'text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9]'
             }`}
           >
-            <Settings size={14} />
-            Settings
+            <Settings size={15} className="shrink-0" />
+            <span
+              className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
+                isRailCollapsed
+                  ? 'max-w-0 opacity-0'
+                  : 'max-w-[160px] opacity-100'
+              }`}
+            >
+              Settings
+            </span>
           </Link>
 
-          <div className="mt-2 flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-[#111827] transition-colors">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7965F5]/20 text-[10.5px] font-semibold text-[#9e8cfc]">
-              {user?.avatarInitials || 'NF'}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-medium text-[#F1F5F9]">
-                {user?.fullName || 'NeuralForge User'}
-              </div>
-              <div className="truncate text-[10px] text-[#64748B]">
-                {session?.isDemo ? 'Demo session' : user?.email}
-              </div>
+          {isRailCollapsed ? (
+            <div className="flex flex-col items-center gap-1.5 pt-1.5">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                title="Sign Out"
+                aria-label="Sign Out"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#111827] hover:text-red-400 transition-colors"
+              >
+                <LogOut size={14} />
+              </button>
+              <Link
+                href="/dashboard/settings"
+                title={user?.fullName || 'User profile'}
+                aria-label="User profile"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#7965F5]/20 text-[10.5px] font-semibold text-[#9e8cfc] ring-1 ring-[#7965F5]/30 hover:bg-[#7965F5]/30 transition-colors"
+              >
+                {user?.avatarInitials || 'NF'}
+              </Link>
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign Out"
-              aria-label="Sign Out"
-              className="rounded-md p-1.5 text-[#64748B] hover:bg-[#161E2D] hover:text-red-400 transition-colors"
-            >
-              <LogOut size={13} />
-            </button>
-          </div>
+          ) : (
+            <div className="mt-1.5 flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-[#111827] transition-colors">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7965F5]/20 text-[10.5px] font-semibold text-[#9e8cfc]">
+                {user?.avatarInitials || 'NF'}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-medium text-[#F1F5F9]">
+                  {user?.fullName || 'NeuralForge User'}
+                </div>
+                <div className="truncate text-[10px] text-[#64748B]">
+                  {session?.isDemo ? 'Demo session' : user?.email}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                title="Sign Out"
+                aria-label="Sign Out"
+                className="rounded-md p-1.5 text-[#64748B] hover:bg-[#161E2D] hover:text-red-400 transition-colors"
+              >
+                <LogOut size={13} />
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[52px] items-center justify-between border-b border-[#222C3D]/80 bg-[#080B12] px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+      <div className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-11 shrink-0 items-center justify-between border-b border-[#222C3D]/60 bg-[#080B12] px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
               className="rounded-md p-1.5 text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9] md:hidden"
             >
-              <Menu size={17} />
+              <Menu size={16} />
             </button>
 
-            {collapsed && (
+            {isCollapsed && (
               <button
                 type="button"
-                onClick={() => setCollapsed(false)}
+                onClick={toggleSidebar}
                 aria-label="Expand sidebar"
-                className="hidden rounded-md p-1.5 text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9] md:inline-flex"
+                title="Expand sidebar"
+                className="hidden rounded-md p-1.5 text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9] transition-colors md:inline-flex"
               >
-                <PanelLeftOpen size={16} />
+                <PanelLeftOpen size={15} />
               </button>
             )}
 
-            <div className="flex items-center gap-2 text-xs text-[#64748B]">
+            <div className="flex items-center gap-1.5 text-[12px] text-[#64748B]">
               <span>NeuralForge</span>
-              <span>/</span>
+              <span className="text-[#334155]">/</span>
               <strong className="font-medium text-[#F1F5F9]">{pageTitle}</strong>
             </div>
           </div>
 
           <Link
             href="/dashboard/model"
-            className="hidden items-center gap-1.5 rounded-md border border-[#222C3D] bg-[#111827] px-2.5 py-1 text-[11px] font-medium text-[#94A3B8] hover:border-[#334155] hover:text-[#F1F5F9] transition-colors sm:inline-flex"
+            className="hidden h-7 items-center gap-1.5 rounded-md border border-[#222C3D] bg-[#0D111B] px-2 text-[11px] font-medium text-[#CBD5E1] hover:border-[#7965F5]/40 hover:bg-[#111827] transition-colors sm:inline-flex"
           >
             <Cpu size={12} className="text-[#7965F5]" />
-            Qwen2.5-0.5B · LoRA
+            <span>Qwen2.5-0.5B</span>
+            <span className="rounded bg-[#7965F5]/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#a594ff]">
+              LoRA
+            </span>
           </Link>
         </header>
 
-        <main className="flex min-h-0 flex-1 flex-col">{children}</main>
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {children}
+        </main>
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
-import { ArrowUp, Cpu, Database, FileText, Paperclip, X } from 'lucide-react'
+import { ArrowUp, FileText, Paperclip, X } from 'lucide-react'
 import { useChat } from '@/context/chat-context'
 import { useToast } from './toast'
 
@@ -66,10 +66,12 @@ export function ChatInput({
     e.target.value = ''
   }
 
+  const canSend = Boolean(draft.trim()) && !isSending
+
   return (
-    <div className="bg-gradient-to-t from-[#080B12] via-[#080B12] to-transparent px-4 pb-4 pt-2 sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        {/* Attached documents strip */}
+    <div className="relative shrink-0 bg-[#080B12] px-4 pt-2 pb-4 sm:px-8">
+      <div className="mx-auto max-w-[980px]">
+        {/* Attached documents strip (shown only when user uploads files) */}
         {userUploadedDocs.length > 0 && (
           <div className="mb-2.5 flex flex-wrap gap-2">
             {userUploadedDocs.map((doc) => (
@@ -110,17 +112,17 @@ export function ChatInput({
           </div>
         )}
 
-        {/* Floating Input Container */}
+        {/* Single-row horizontal composer with items-end for multiline expansion */}
         <div
-          className={`rounded-2xl border bg-[#111827] p-3 shadow-2xl transition-all duration-200 ${
+          className={`flex items-end gap-2 rounded-xl border bg-[#111827] px-3 py-2 shadow-lg transition-all duration-200 ${
             focused
-              ? 'border-[#7965F5] ring-3 ring-[#7965F5]/15'
+              ? 'border-[#7965F5] ring-2 ring-[#7965F5]/20 bg-[#141C2B]'
               : 'border-[#222C3D] hover:border-[#334155]'
           }`}
         >
           <textarea
             ref={textareaRef}
-            rows={2}
+            rows={1}
             value={draft}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
@@ -128,75 +130,81 @@ export function ChatInput({
             onKeyDown={handleKeyDown}
             placeholder="Message NeuralForge..."
             aria-label="Chat message input"
-            className="w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[13.5px] leading-relaxed text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none"
+            className="min-h-[32px] max-h-[180px] min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1 py-1.5 text-[14px] leading-[20px] text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none"
           />
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            {/* Paperclip icon button */}
+            <div className="group/attach relative">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#222C3D] bg-[#0D111B] px-2.5 text-xs font-medium text-[#94A3B8] hover:border-[#334155] hover:text-[#F1F5F9] transition-colors"
-                title="Attach PDF, TXT, or DOCX"
+                aria-label="Attach document"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-[#94A3B8] hover:border-[#222C3D] hover:bg-[#161E2D] hover:text-[#F1F5F9] transition-all duration-150"
               >
-                <Paperclip size={13} />
-                <span className="hidden sm:inline">Attach</span>
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,.txt,.docx"
-                className="sr-only"
-                onChange={handleFileSelect}
-              />
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={ragEnabled}
-                onClick={() => setRagEnabled(!ragEnabled)}
-                className={`inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-                  ragEnabled
-                    ? 'border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#38BDF8]'
-                    : 'border-[#222C3D] bg-[#0D111B] text-[#94A3B8] hover:text-[#F1F5F9]'
-                }`}
-              >
-                <Database size={13} />
-                <span>Use document knowledge</span>
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    ragEnabled ? 'bg-[#38BDF8]' : 'bg-[#64748B]'
-                  }`}
+                <Paperclip
+                  size={15}
+                  className="transition-transform duration-150 group-hover/attach:-rotate-12 group-hover/attach:scale-105"
                 />
               </button>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <span className="hidden items-center gap-1.5 text-[11px] text-[#64748B] sm:inline-flex">
-                <Cpu size={12} className="text-[#7965F5]" />
-                NeuralForge Local Model
-              </span>
-
-              <button
-                type="button"
-                onClick={handleSend}
-                disabled={!draft.trim() || isSending}
-                aria-label="Send message"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#7965F5] text-white hover:bg-[#8775f7] disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#222C3D] bg-[#161E2D] px-2 py-1 text-[10.5px] font-medium text-[#F1F5F9] opacity-0 shadow-lg transition-all duration-150 group-hover/attach:opacity-100"
               >
-                <ArrowUp size={15} />
-              </button>
+                Attach document
+              </span>
             </div>
-          </div>
-        </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.txt,.docx"
+              className="sr-only"
+              onChange={handleFileSelect}
+            />
 
-        <div className="mt-2 flex items-center justify-between px-1 text-[10.5px] text-[#64748B]">
-          <span>
-            {settings.enterToSend
-              ? 'Press Enter to send · Shift + Enter for new line'
-              : 'Press Shift + Enter for new line'}
-          </span>
-          <span className="sm:hidden">NeuralForge Local Model</span>
+            {/* Compact RAG toggle */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={ragEnabled}
+              aria-label="Use document knowledge"
+              title={
+                ragEnabled
+                  ? 'RAG enabled: Use document knowledge'
+                  : 'RAG disabled: Click to use document knowledge'
+              }
+              onClick={() => setRagEnabled(!ragEnabled)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                ragEnabled
+                  ? 'border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#38BDF8]'
+                  : 'border-[#222C3D] bg-[#0D111B] text-[#94A3B8] hover:border-[#334155] hover:text-[#F1F5F9]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full transition-colors ${
+                  ragEnabled
+                    ? 'bg-[#38BDF8] ring-2 ring-[#38BDF8]/25'
+                    : 'bg-[#64748B]'
+                }`}
+              />
+              <span>RAG</span>
+            </button>
+
+            {/* Send button */}
+            <button
+              type="button"
+              onClick={handleSend}
+              disabled={!canSend}
+              aria-label="Send message"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-white transition-all duration-150 ${
+                canSend
+                  ? 'bg-gradient-to-b from-[#8572ff] to-[#6d57ec] hover:from-[#9281ff] hover:to-[#7965f5] hover:scale-[1.03] shadow-sm'
+                  : 'bg-[#7965F5]/40 cursor-not-allowed opacity-50'
+              }`}
+            >
+              <ArrowUp size={15} />
+            </button>
+          </div>
         </div>
       </div>
     </div>

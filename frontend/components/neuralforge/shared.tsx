@@ -4,9 +4,10 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       href="/"
-      className="inline-flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.025em] text-[#f1f5f9] whitespace-nowrap"
+      className="inline-flex items-center text-[16px] font-semibold tracking-[-0.025em] text-[#f1f5f9] whitespace-nowrap"
+      title="NeuralForge"
     >
-      <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#7965f5]/40 bg-[#7965f5]/15 text-[#9e8cfc]">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#7965f5]/40 bg-[#7965f5]/15 text-[#9e8cfc]">
         <svg
           width="15"
           height="15"
@@ -26,7 +27,16 @@ export function Brand({ compact = false }: { compact?: boolean }) {
           />
         </svg>
       </span>
-      {!compact && <span>NeuralForge</span>}
+      <span
+        aria-hidden={compact}
+        className={`overflow-hidden transition-all duration-300 ease-in-out ${
+          compact
+            ? 'pointer-events-none ml-0 max-w-0 opacity-0'
+            : 'ml-2.5 max-w-[140px] opacity-100'
+        }`}
+      >
+        NeuralForge
+      </span>
       <span className="sr-only">NeuralForge home</span>
     </Link>
   )

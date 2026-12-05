@@ -71,7 +71,7 @@ export default function ModelInfoPage() {
   ]
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#080B12] px-4 py-8 sm:px-8">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-[#080B12] px-4 py-8 sm:px-8">
       <PageTransition className="mx-auto max-w-4xl space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

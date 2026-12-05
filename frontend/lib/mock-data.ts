@@ -20,20 +20,24 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
 
 export const SUGGESTED_PROMPTS = [
   {
-    title: 'Explain a complex concept.',
-    prompt: 'Explain how LoRA fine-tuning adapts a pretrained Transformer without updating all weights.',
+    id: 'understand-ai',
+    title: 'Understand AI',
+    prompt: 'Explain how Transformer attention mechanisms work.',
   },
   {
-    title: 'Summarize a document.',
-    prompt: 'Summarize the key points and technical architecture from my uploaded documents.',
+    id: 'explore-finetuning',
+    title: 'Explore Fine-Tuning',
+    prompt: 'How does LoRA adapt a pretrained language model?',
   },
   {
-    title: 'Help me understand a topic.',
-    prompt: 'Help me understand how vector embeddings and cosine similarity work in RAG.',
+    id: 'understand-rag',
+    title: 'Understand RAG',
+    prompt: 'Explain how vector embeddings and semantic retrieval work.',
   },
   {
-    title: 'Answer questions using my uploaded files.',
-    prompt: 'Based on my uploaded files, what are the main requirements and implementation steps?',
+    id: 'document-intelligence',
+    title: 'Document Intelligence',
+    prompt: 'Help me understand the contents of my uploaded documents.',
   },
 ] as const
 
