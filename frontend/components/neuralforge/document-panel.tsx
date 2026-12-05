@@ -78,9 +78,9 @@ export function DocumentPanel({
           exit={{ width: 0, opacity: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           aria-label="Document knowledge panel"
-          className="flex h-full shrink-0 flex-col overflow-hidden border-l border-[#222C3D] bg-[#0B0F18]"
+          className="absolute inset-y-0 right-0 z-30 flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-l border-[#222C3D] bg-[#0B0F18] shadow-2xl lg:static lg:shadow-none"
         >
-          <div className="flex items-center justify-between border-b border-[#222C3D] px-4 py-3">
+          <div className="flex shrink-0 items-center justify-between border-b border-[#222C3D] px-4 py-3">
             <div>
               <h2 className="text-xs font-semibold text-[#F1F5F9]">
                 Document Knowledge

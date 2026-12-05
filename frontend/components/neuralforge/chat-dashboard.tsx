@@ -13,28 +13,32 @@ export function ChatDashboard() {
   const [docPanelOpen, setDocPanelOpen] = useState(false)
 
   return (
-    <div className="flex h-[calc(100vh-52px)] min-h-0 flex-1 overflow-hidden bg-[#080B12]">
+    <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-[#080B12]">
       {/* Main Chat Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Minimal Workspace Bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#222C3D]/70 bg-[#080B12] px-4 py-2 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <h2 className="truncate text-xs font-medium text-[#94A3B8]">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Second Header Row: Conversation title + RAG status | Preview Mode + Documents */}
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[#222C3D]/60 bg-[#080B12] px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <h2 className="truncate text-[12.5px] font-medium text-[#CBD5E1]">
               {activeConversation?.title || 'New Conversation'}
             </h2>
             {ragEnabled && (
-              <span className="hidden rounded bg-[#38BDF8]/10 px-2 py-0.5 text-[10px] font-medium text-[#38BDF8] sm:inline-block">
+              <span className="hidden items-center gap-1.5 text-[11px] font-medium text-[#38BDF8] sm:inline-flex">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#38BDF8] opacity-60" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#38BDF8]" />
+                </span>
                 RAG Enabled
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <span
-              className={`hidden items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10.5px] font-medium sm:inline-flex ${
+              className={`hidden h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium sm:inline-flex ${
                 backendConnected
                   ? 'border-[#22C55E]/30 bg-[#22C55E]/10 text-[#22C55E]'
-                  : 'border-[#222C3D] bg-[#111827] text-[#64748B]'
+                  : 'border-[#222C3D] bg-[#0D111B] text-[#94A3B8]'
               }`}
             >
               <span
@@ -48,21 +52,21 @@ export function ChatDashboard() {
             <button
               type="button"
               onClick={() => setDocPanelOpen((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11.5px] font-medium transition-colors ${
                 docPanelOpen
                   ? 'border-[#7965F5]/50 bg-[#161E2D] text-[#F1F5F9]'
-                  : 'border-[#222C3D] bg-[#111827] text-[#94A3B8] hover:border-[#334155] hover:text-[#F1F5F9]'
+                  : 'border-[#222C3D] bg-[#111827] text-[#CBD5E1] hover:border-[#334155] hover:bg-[#161E2D] hover:text-[#F1F5F9]'
               }`}
             >
-              <FileText size={13} />
+              <FileText size={13} className={ragEnabled ? 'text-[#38BDF8]' : 'text-[#94A3B8]'} />
               <span>Documents</span>
-              <span className="rounded bg-[#0D111B] px-1.5 py-0.2 text-[10px] text-[#94A3B8]">
+              <span className="rounded bg-[#0D111B] px-1.5 py-0.5 text-[10px] text-[#94A3B8]">
                 {documents.length}
               </span>
               {docPanelOpen ? (
-                <PanelRightClose size={13} />
+                <PanelRightClose size={13} className="text-[#94A3B8]" />
               ) : (
-                <PanelRightOpen size={13} />
+                <PanelRightOpen size={13} className="text-[#94A3B8]" />
               )}
             </button>
           </div>
