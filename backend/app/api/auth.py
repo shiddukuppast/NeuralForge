@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.api.dependencies import get_current_user, verify_csrf_for_cookie_mutation
 from app.core.config import settings
 from app.core.database import DatabaseUnavailableError
+from app.core.rate_limit import (
+    enforce_rate_limit,
+    get_client_ip,
+    rate_limit_by_ip,
+)
 from app.core.security import AuthConfigurationError
 from app.schemas.auth import (
     AuthResponse,
@@ -19,6 +26,7 @@ from app.services.auth_service import (
     InvalidCredentialsError,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
@@ -38,6 +46,7 @@ def _set_auth_cookie(response: Response, token: str, max_age: int) -> None:
     "/signup",
     response_model=AuthResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_by_ip("auth_signup", max_requests=5, window_seconds=60))],
 )
 def signup(payload: SignupRequest, response: Response) -> AuthResponse:
     """Register a new NeuralForge user and issue an authentication token + HttpOnly cookie."""
@@ -54,14 +63,27 @@ def signup(payload: SignupRequest, response: Response) -> AuthResponse:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc
     except AuthConfigurationError as exc:
+        logger.error("Auth configuration error during signup: %s", exc)
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Authentication service is misconfigured.",
         ) from exc
 
 
-@router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, response: Response) -> AuthResponse:
+@router.post(
+    "/login",
+    response_model=AuthResponse,
+    dependencies=[Depends(rate_limit_by_ip("auth_login", max_requests=10, window_seconds=60))],
+)
+def login(payload: LoginRequest, request: Request, response: Response) -> AuthResponse:
     """Authenticate an existing user and issue an authentication token + HttpOnly cookie."""
+    ip = get_client_ip(request)
+    enforce_rate_limit(
+        key=f"auth_login_acct:{ip}:{str(payload.email).lower()}",
+        max_requests=5,
+        window_seconds=60,
+        detail="Too many login attempts. Please wait before trying again.",
+    )
     try:
         auth_resp = auth_service.login_user(payload)
         _set_auth_cookie(response, auth_resp.access_token, auth_resp.expires_in)
@@ -77,8 +99,10 @@ def login(payload: LoginRequest, response: Response) -> AuthResponse:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc
     except AuthConfigurationError as exc:
+        logger.error("Auth configuration error during login: %s", exc)
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Authentication service is misconfigured.",
         ) from exc
 
 

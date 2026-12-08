@@ -14,6 +14,7 @@ from app.core.security import (
     decode_access_token,
     hash_password,
     password_needs_rehash,
+    verify_dummy_password,
     verify_password,
 )
 from app.schemas.auth import AuthResponse, LoginRequest, SignupRequest, UserOut
@@ -86,7 +87,11 @@ def login_user(payload: LoginRequest) -> AuthResponse:
     normalized_email = str(payload.email).strip().lower()
     user_doc = db_manager.users.find_one({"email": normalized_email})
 
-    if user_doc is None or not verify_password(
+    if user_doc is None:
+        verify_dummy_password(payload.password)
+        raise InvalidCredentialsError("Invalid email or password.")
+
+    if not verify_password(
         payload.password, user_doc.get("password_hash", "")
     ):
         raise InvalidCredentialsError("Invalid email or password.")

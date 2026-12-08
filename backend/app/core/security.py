@@ -11,10 +11,12 @@ from jwt import InvalidTokenError as PyJWTInvalidTokenError
 from app.core.config import settings
 
 _password_hasher = PasswordHasher()
+_ALLOWED_JWT_ALGORITHMS = {"HS256", "HS384", "HS512"}
+_DUMMY_PASSWORD_HASH = _password_hasher.hash("NeuralForge-Timing-Pad-DoNotUse-99!")
 
 
 class AuthConfigurationError(RuntimeError):
-    """Raised when required authentication configuration (e.g. JWT_SECRET) is missing."""
+    """Raised when required authentication configuration (e.g. JWT_SECRET) is missing or weak."""
 
 
 class InvalidAuthTokenError(ValueError):
@@ -34,6 +36,11 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return False
 
 
+def verify_dummy_password(plain_password: str) -> None:
+    """Run constant-cost Argon2 verification when an account does not exist to prevent timing enumeration."""
+    verify_password(plain_password, _DUMMY_PASSWORD_HASH)
+
+
 def password_needs_rehash(password_hash: str) -> bool:
     try:
         return _password_hasher.check_needs_rehash(password_hash)
@@ -41,17 +48,26 @@ def password_needs_rehash(password_hash: str) -> bool:
         return False
 
 
-def _require_jwt_secret() -> str:
-    if not settings.jwt_secret:
+def _require_jwt_settings() -> tuple[str, str]:
+    secret = settings.jwt_secret
+    if (
+        not secret
+        or len(secret) < 32
+        or secret == "replace-with-a-strong-random-secret"
+    ):
         raise AuthConfigurationError(
-            "JWT_SECRET environment variable is not configured."
+            "JWT_SECRET environment variable must be configured with at least 32 characters."
         )
-    return settings.jwt_secret
+    if settings.jwt_algorithm not in _ALLOWED_JWT_ALGORITHMS:
+        raise AuthConfigurationError(
+            "JWT_ALGORITHM must be one of HS256, HS384, or HS512."
+        )
+    return secret, settings.jwt_algorithm
 
 
 def create_access_token(user_id: str, email: str) -> tuple[str, int]:
     """Create a signed JWT access token and return (token, expires_in_seconds)."""
-    secret = _require_jwt_secret()
+    secret, algorithm = _require_jwt_settings()
     now = datetime.now(timezone.utc)
     expires_delta = timedelta(minutes=settings.access_token_expire_minutes)
     exp = now + expires_delta
@@ -62,18 +78,18 @@ def create_access_token(user_id: str, email: str) -> tuple[str, int]:
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),
     }
-    token = jwt.encode(payload, secret, algorithm=settings.jwt_algorithm)
+    token = jwt.encode(payload, secret, algorithm=algorithm)
     return token, int(expires_delta.total_seconds())
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate a signed JWT access token."""
-    secret = _require_jwt_secret()
+    secret, algorithm = _require_jwt_settings()
     try:
         payload = jwt.decode(
             token,
             secret,
-            algorithms=[settings.jwt_algorithm],
+            algorithms=[algorithm],
             options={"require": ["sub", "exp", "iat"]},
         )
         return payload

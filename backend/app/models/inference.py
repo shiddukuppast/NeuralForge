@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 
 import torch
 
@@ -9,9 +10,17 @@ from app.schemas.chat import GenerationSettings
 
 logger = logging.getLogger(__name__)
 
+# Serialize local MPS/CPU generation to prevent concurrent memory exhaustion or MPS thread contention
+_INFERENCE_SEMAPHORE = threading.BoundedSemaphore(value=1)
+_INFERENCE_ACQUIRE_TIMEOUT_SECONDS = 15.0
+
 
 class GenerationFailedError(RuntimeError):
     """Raised when local text generation fails."""
+
+
+class ModelBusyError(RuntimeError):
+    """Raised when the local model is busy handling another generation request."""
 
 
 def generate_response(
@@ -32,6 +41,14 @@ def generate_response(
     max_input_tokens = max(
         16, state.max_positions - generation_settings.max_new_tokens
     )
+
+    acquired = _INFERENCE_SEMAPHORE.acquire(
+        timeout=_INFERENCE_ACQUIRE_TIMEOUT_SECONDS
+    )
+    if not acquired:
+        raise ModelBusyError(
+            "Local model is currently busy. Please retry in a moment."
+        )
 
     try:
         inputs = tokenizer(
@@ -70,7 +87,6 @@ def generate_response(
         ).strip()
 
         if not decoded:
-            # Fallback if only EOS/whitespace was produced
             full_decoded = tokenizer.decode(
                 outputs[0], skip_special_tokens=True
             ).strip()
@@ -79,7 +95,14 @@ def generate_response(
             else:
                 decoded = full_decoded
 
-        return decoded or "(Model produced an empty continuation; try adjusting temperature or max_new_tokens.)"
+        return (
+            decoded
+            or "(Model produced an empty continuation; try adjusting temperature or max_new_tokens.)"
+        )
     except Exception as exc:
         logger.exception("Inference failed: %s", exc)
-        raise GenerationFailedError(f"Local text generation failed: {exc}") from exc
+        raise GenerationFailedError(
+            "Local text generation failed. Please try again."
+        ) from exc
+    finally:
+        _INFERENCE_SEMAPHORE.release()

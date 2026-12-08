@@ -16,19 +16,6 @@
 
 ---
 
-## Screenshots
-
-> Add screenshots of your running application to `docs/screenshots/` (or another folder of your choice) and replace the placeholders below with Markdown image embeds such as `![Dashboard](docs/screenshots/dashboard.png)`.
-
-| View | Planned Screenshot | Instructions |
-|---|---|---|
-| **Dashboard Overview** | *Dashboard screenshot placeholder* | Capture `/dashboard` showing NeuralForge V1 status, device (`MPS` / `CPU`), and MongoDB connection. |
-| **Chat Workspace** | *Chat interface screenshot placeholder* | Capture `/dashboard/chat` showing a prompt, DistilGPT2 response, and sidebar conversation history. |
-| **Model Information** | *Model info screenshot placeholder* | Capture `/dashboard/model` showing live runtime status, architecture specs, and validation loss checkpoints. |
-| **Generation Settings** | *Settings screenshot placeholder* | Capture `/dashboard/settings` showing sampling sliders (`temperature`, `max_new_tokens`, `top_k`, `top_p`, `repetition_penalty`). |
-| **Sign In / Sign Up** | *Authentication screenshot placeholder* | Capture `/signin` or `/signup` showing the authentication workflow. |
-
----
 
 ## Technology Stack
 
@@ -299,17 +286,13 @@ Interactive OpenAPI / Swagger documentation is enabled at **`/docs`** (e.g. `htt
 
 ---
 
-## Contributing and License
+## Contributing
 
 ### Contributing
 
 1. Fork the repository and create a feature branch.
 2. Keep frontend, backend, and model scripts cleanly separated and never commit `.env` files or credentials.
 3. Verify TypeScript checks (`cd frontend && npx tsc --noEmit`) and backend tests before opening a pull request.
-
-### License
-
-No `LICENSE` file is currently present in this repository; the software license has not yet been specified.
 
 ---
 

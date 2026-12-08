@@ -37,6 +37,8 @@ class Settings:
     auth_cookie_name: str
     auth_cookie_secure: bool
     auth_cookie_samesite: str
+    enable_api_docs: bool
+    max_request_body_bytes: int
 
 
 def get_settings() -> Settings:
@@ -53,7 +55,11 @@ def get_settings() -> Settings:
     raw_origins = os.getenv(
         "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
     )
-    origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
+    origins = [
+        o.strip()
+        for o in raw_origins.split(",")
+        if o.strip() and o.strip() != "*"
+    ]
 
     db_name = (
         os.getenv("MONGODB_DB_NAME")
@@ -72,7 +78,7 @@ def get_settings() -> Settings:
         model_display_path=display_path,
         cors_allowed_origins=origins,
         jwt_secret=os.getenv("JWT_SECRET", ""),
-        jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
+        jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256").upper(),
         access_token_expire_minutes=int(
             os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
         ),
@@ -82,6 +88,11 @@ def get_settings() -> Settings:
         auth_cookie_secure=os.getenv("AUTH_COOKIE_SECURE", "false").lower()
         in {"1", "true", "yes"},
         auth_cookie_samesite=os.getenv("AUTH_COOKIE_SAMESITE", "lax").lower(),
+        enable_api_docs=os.getenv("ENABLE_API_DOCS", "true").lower()
+        in {"1", "true", "yes"},
+        max_request_body_bytes=int(
+            os.getenv("MAX_REQUEST_BODY_BYTES", "65536")
+        ),
     )
 
 

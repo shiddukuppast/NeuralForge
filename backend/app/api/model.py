@@ -32,7 +32,7 @@ def get_model_info() -> dict[str, object]:
         "loaded": status_payload["loaded"],
         "device": status_payload["device"],
         "supported_generation_settings": {
-            "max_new_tokens": {"default": defaults["max_new_tokens"], "min": 1, "max": 512},
+            "max_new_tokens": {"default": defaults["max_new_tokens"], "min": 1, "max": 256},
             "temperature": {"default": defaults["temperature"], "min": 0.1, "max": 2.0},
             "top_k": {"default": defaults["top_k"], "min": 0, "max": 500},
             "top_p": {"default": defaults["top_p"], "min": 0.01, "max": 1.0},

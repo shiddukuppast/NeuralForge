@@ -54,8 +54,8 @@ class LocalModelManager:
         """Load tokenizer and DistilGPT2 model once at application startup."""
         target_path = model_path or settings.model_path
         if not target_path.exists():
-            self._load_error = f"Model directory not found: {settings.model_display_path}"
-            logger.error(self._load_error)
+            self._load_error = "Model directory not found."
+            logger.error("Model directory not found at configured MODEL_PATH.")
             return
 
         try:
@@ -111,7 +111,7 @@ class LocalModelManager:
             )
         except Exception as exc:
             self._state = None
-            self._load_error = str(exc)
+            self._load_error = "Failed to load local model."
             logger.exception("Failed to load local model: %s", exc)
 
     def get_state(self) -> LoadedModelState:
