@@ -10,17 +10,6 @@ export interface User {
 
 export interface AuthSession {
   user: User
-  token: string
-  isDemo: boolean
-}
-
-export interface RetrievedSource {
-  id: string
-  documentName: string
-  excerpt: string
-  similarityScore: number
-  chunkReference: string
-  isDemo?: boolean
 }
 
 export interface ChatMessage {
@@ -28,9 +17,6 @@ export interface ChatMessage {
   role: MessageRole
   content: string
   timestamp: string
-  sources?: RetrievedSource[]
-  usedRag?: boolean
-  isDemo?: boolean
   isError?: boolean
 }
 
@@ -39,51 +25,113 @@ export interface Conversation {
   title: string
   createdAt: string
   updatedAt: string
+  messageCount?: number
+  messagesLoaded?: boolean
+  isLocalOnly?: boolean
   messages: ChatMessage[]
-  isDemo?: boolean
 }
 
-export type DocumentStatus = 'Uploaded' | 'Processing' | 'Indexed' | 'Failed'
-
-export interface UploadedDocument {
-  id: string
-  name: string
-  fileType: 'PDF' | 'TXT' | 'DOCX' | string
-  sizeBytes: number
-  sizeLabel: string
-  status: DocumentStatus
-  uploadedAt: string
-  chunkCount?: number
-  isDemo?: boolean
-}
-
-export interface ModelInfo {
-  name: string
-  type: string
-  fineTuningMethod: string
-  inferenceMode: string
-  architecture: string
-  status: string
-  baseParameters: string
-  contextWindow: string
+export interface GenerationSettings {
+  temperature: number
+  maxNewTokens: number
+  topK: number
+  topP: number
+  repetitionPenalty: number
 }
 
 export interface UserSettings {
-  theme: 'dark' | 'system'
   enterToSend: boolean
   showTimestamps: boolean
-  defaultRagEnabled: boolean
+  generation: GenerationSettings
+}
+
+export interface BackendGenerationSettings {
+  max_new_tokens: number
+  temperature: number
+  top_k: number
+  top_p: number
+  repetition_penalty: number
 }
 
 export interface SendChatPayload {
-  chatId: string
+  conversation_id: string | null
   message: string
-  useRag: boolean
-  documentIds?: string[]
-  history?: Array<{ role: MessageRole; content: string }>
+  settings: BackendGenerationSettings
 }
 
 export interface SendChatResponse {
-  chatId: string
-  message: ChatMessage
+  conversation_id: string
+  user_message: string
+  assistant_message: string
+  model: string
+  user_message_id: string
+  assistant_message_id: string
+  created_at: string
+}
+
+export interface BackendConversationSummary {
+  id: string
+  title: string
+  created_at: string
+  updated_at: string
+  message_count: number
+}
+
+export interface BackendMessage {
+  id: string
+  conversation_id: string
+  role: MessageRole
+  content: string
+  created_at: string
+  generation_settings?: BackendGenerationSettings | null
+}
+
+export interface BackendConversationDetail extends BackendConversationSummary {
+  messages: BackendMessage[]
+}
+
+export interface ModelStatusResponse {
+  loaded: boolean
+  status: 'Loaded' | 'Not Loaded'
+  model_name: string
+  architecture: string
+  device: string
+  model_directory: string
+  error: string | null
+}
+
+export interface HealthResponse {
+  status: 'ok' | 'degraded'
+  project: string
+  version: string
+  api: string
+  mongodb: {
+    connected: boolean
+    database: string
+    error: string | null
+  }
+  model: {
+    loaded: boolean
+    status: 'Loaded' | 'Not Loaded'
+    model_name: string
+    device: string
+    error: string | null
+  }
+}
+
+export interface ModelInfoResponse {
+  project: string
+  version: string
+  model_name: string
+  base_model: string
+  architecture: string
+  model_type: string
+  training_objective: string
+  training_dataset: string
+  loaded: boolean
+  device: string
+  supported_generation_settings: Record<
+    string,
+    { default: number; min: number; max: number }
+  >
 }

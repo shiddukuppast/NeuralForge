@@ -1,5 +1,5 @@
-import { ChatDashboard } from '@/components/neuralforge/chat-dashboard'
+import { DashboardOverview } from '@/components/neuralforge/dashboard-overview'
 
 export default function DashboardPage() {
-  return <ChatDashboard />
+  return <DashboardOverview />
 }

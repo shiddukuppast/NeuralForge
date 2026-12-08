@@ -1,7 +1,5 @@
 import type { AuthSession, User } from '@/types'
-import { ApiError, apiRequest } from './api'
-
-const SESSION_STORAGE_KEY = 'neuralforge_session'
+import { ApiError, apiRequest, setAuthToken } from './api'
 
 export interface SignInPayload {
   email: string
@@ -14,6 +12,20 @@ export interface SignUpPayload {
   password: string
 }
 
+interface BackendUser {
+  id: string
+  full_name: string
+  email: string
+  created_at?: string
+}
+
+interface BackendAuthResponse {
+  access_token: string
+  token_type: string
+  expires_in: number
+  user: BackendUser
+}
+
 function getInitials(nameOrEmail: string): string {
   const parts = nameOrEmail.trim().split(/\s+/)
   if (parts.length >= 2) {
@@ -22,138 +34,85 @@ function getInitials(nameOrEmail: string): string {
   return nameOrEmail.slice(0, 2).toUpperCase() || 'NF'
 }
 
-export function getSavedSession(): AuthSession | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as AuthSession
-  } catch {
-    return null
+function mapBackendUser(user: BackendUser): User {
+  const fullName = user.full_name || user.email.split('@')[0] || 'NeuralForge User'
+  return {
+    id: user.id,
+    fullName,
+    email: user.email,
+    avatarInitials: getInitials(fullName),
+    createdAt: user.created_at,
   }
 }
 
-export function saveSession(session: AuthSession): void {
-  if (typeof window === 'undefined') return
-  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
-}
+/**
+ * Registers a new account via FastAPI POST /api/auth/signup.
+ */
+export async function signup(payload: SignUpPayload): Promise<AuthSession> {
+  const response = await apiRequest<BackendAuthResponse>('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({
+      full_name: payload.fullName,
+      email: payload.email,
+      password: payload.password,
+    }),
+  })
 
-export function clearSession(): void {
-  if (typeof window === 'undefined') return
-  localStorage.removeItem(SESSION_STORAGE_KEY)
-}
-
-export function createDemoSession(overrides?: Partial<User>): AuthSession {
-  const fullName = overrides?.fullName || 'NeuralForge User'
-  const email = overrides?.email || 'demo@neuralforge.local'
-  const session: AuthSession = {
-    user: {
-      id: overrides?.id || 'local-demo-user',
-      fullName,
-      email,
-      avatarInitials: getInitials(fullName),
-      createdAt: new Date().toISOString(),
-    },
-    token: 'mock-local-session-token',
-    isDemo: true,
+  setAuthToken(response.access_token || null)
+  return {
+    user: mapBackendUser(response.user),
   }
-  saveSession(session)
-  return session
 }
 
 /**
  * Authenticates via FastAPI POST /api/auth/login.
- * Falls back to a local frontend mock session when the backend is not yet connected.
  */
-export async function login(payload: SignInPayload): Promise<{
-  session: AuthSession
-  usedMockFallback: boolean
-}> {
+export async function login(payload: SignInPayload): Promise<AuthSession> {
+  const response = await apiRequest<BackendAuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: payload.email,
+      password: payload.password,
+    }),
+  })
+
+  setAuthToken(response.access_token || null)
+  return {
+    user: mapBackendUser(response.user),
+  }
+}
+
+/**
+ * Verifies the current authenticated session via FastAPI GET /api/auth/me.
+ */
+export async function fetchCurrentUser(): Promise<AuthSession | null> {
   try {
-    const response = await apiRequest<{
-      access_token?: string
-      token?: string
-      user?: { id?: string; full_name?: string; fullName?: string; email?: string }
-    }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(payload),
+    const user = await apiRequest<BackendUser>('/api/auth/me', {
+      method: 'GET',
     })
-
-    const fullName =
-      response.user?.fullName ||
-      response.user?.full_name ||
-      payload.email.split('@')[0] ||
-      'NeuralForge User'
-
-    const session: AuthSession = {
-      user: {
-        id: response.user?.id || 'api-user',
-        fullName,
-        email: response.user?.email || payload.email,
-        avatarInitials: getInitials(fullName),
-      },
-      token: response.access_token || response.token || '',
-      isDemo: false,
+    return {
+      user: mapBackendUser(user),
     }
-    saveSession(session)
-    return { session, usedMockFallback: false }
   } catch (err) {
-    if (err instanceof ApiError && err.isNetworkError) {
-      const displayName = payload.email.split('@')[0] || 'NeuralForge User'
-      const session = createDemoSession({
-        fullName: displayName,
-        email: payload.email,
-      })
-      return { session, usedMockFallback: true }
+    if (err instanceof ApiError && err.status === 401) {
+      setAuthToken(null)
+      return null
     }
     throw err
   }
 }
 
 /**
- * Registers via FastAPI POST /api/auth/signup.
- * Falls back to a local frontend mock session when the backend is not yet connected.
+ * Clears the backend HttpOnly auth cookie and local session token.
  */
-export async function signup(payload: SignUpPayload): Promise<{
-  session: AuthSession
-  usedMockFallback: boolean
-}> {
+export async function logout(): Promise<void> {
   try {
-    const response = await apiRequest<{
-      access_token?: string
-      token?: string
-      user?: { id?: string; full_name?: string; fullName?: string; email?: string }
-    }>('/api/auth/signup', {
+    await apiRequest<{ message: string }>('/api/auth/logout', {
       method: 'POST',
-      body: JSON.stringify({
-        full_name: payload.fullName,
-        email: payload.email,
-        password: payload.password,
-      }),
     })
-
-    const fullName =
-      response.user?.fullName || response.user?.full_name || payload.fullName
-    const session: AuthSession = {
-      user: {
-        id: response.user?.id || 'api-user',
-        fullName,
-        email: response.user?.email || payload.email,
-        avatarInitials: getInitials(fullName),
-      },
-      token: response.access_token || response.token || '',
-      isDemo: false,
-    }
-    saveSession(session)
-    return { session, usedMockFallback: false }
-  } catch (err) {
-    if (err instanceof ApiError && err.isNetworkError) {
-      const session = createDemoSession({
-        fullName: payload.fullName,
-        email: payload.email,
-      })
-      return { session, usedMockFallback: true }
-    }
-    throw err
+  } catch {
+    // Even if backend is temporarily unreachable, clear client token state
+  } finally {
+    setAuthToken(null)
   }
 }

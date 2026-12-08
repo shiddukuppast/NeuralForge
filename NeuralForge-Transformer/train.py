@@ -10,7 +10,6 @@ from transformers import (
     TrainingArguments
 )
 
-
 model_name = "distilbert/distilgpt2"
 MAX_LENGTH = 128
 
@@ -21,7 +20,7 @@ tokenizer.pad_token = tokenizer.eos_token
 
 
 print("Loading training corpus...")
-with open("Data/data.txt", "r", encoding="utf-8") as file:
+with open("Dataset/data.txt", "r", encoding="utf-8") as file:
     text = file.read()
 
 

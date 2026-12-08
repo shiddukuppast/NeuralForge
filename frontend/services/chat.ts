@@ -1,44 +1,71 @@
-import type { Conversation, SendChatPayload, SendChatResponse } from '@/types'
+import type {
+  BackendConversationDetail,
+  BackendConversationSummary,
+  HealthResponse,
+  ModelInfoResponse,
+  ModelStatusResponse,
+  SendChatPayload,
+  SendChatResponse,
+} from '@/types'
 import { apiRequest } from './api'
 
 /**
- * GET /api/chats
+ * GET /api/health
  */
-export async function fetchChats(): Promise<Conversation[]> {
-  return apiRequest<Conversation[]>('/api/chats', { method: 'GET' })
+export async function fetchHealth(): Promise<HealthResponse> {
+  return apiRequest<HealthResponse>('/api/health', { method: 'GET' })
 }
 
 /**
- * POST /api/chats
+ * GET /api/model/status
  */
-export async function createRemoteChat(title?: string): Promise<Conversation> {
-  return apiRequest<Conversation>('/api/chats', {
-    method: 'POST',
-    body: JSON.stringify({ title: title || 'New conversation' }),
-  })
+export async function fetchModelStatus(): Promise<ModelStatusResponse> {
+  return apiRequest<ModelStatusResponse>('/api/model/status', { method: 'GET' })
 }
 
 /**
- * GET /api/chats/{chat_id}
+ * GET /api/model/info
  */
-export async function fetchChatById(chatId: string): Promise<Conversation> {
-  return apiRequest<Conversation>(`/api/chats/${encodeURIComponent(chatId)}`, {
+export async function fetchModelInfo(): Promise<ModelInfoResponse> {
+  return apiRequest<ModelInfoResponse>('/api/model/info', { method: 'GET' })
+}
+
+/**
+ * GET /api/conversations
+ */
+export async function fetchConversations(): Promise<BackendConversationSummary[]> {
+  return apiRequest<BackendConversationSummary[]>('/api/conversations', {
     method: 'GET',
   })
 }
 
 /**
- * DELETE /api/chats/{chat_id}
+ * GET /api/conversations/{conversation_id}
  */
-export async function deleteRemoteChat(chatId: string): Promise<void> {
-  return apiRequest<void>(`/api/chats/${encodeURIComponent(chatId)}`, {
-    method: 'DELETE',
-  })
+export async function fetchConversationById(
+  conversationId: string,
+): Promise<BackendConversationDetail> {
+  return apiRequest<BackendConversationDetail>(
+    `/api/conversations/${encodeURIComponent(conversationId)}`,
+    { method: 'GET' },
+  )
+}
+
+/**
+ * DELETE /api/conversations/{conversation_id}
+ */
+export async function deleteRemoteConversation(
+  conversationId: string,
+): Promise<void> {
+  return apiRequest<void>(
+    `/api/conversations/${encodeURIComponent(conversationId)}`,
+    { method: 'DELETE' },
+  )
 }
 
 /**
  * POST /api/chat
- * Sends a user prompt (with optional RAG flag & document IDs) to the local FastAPI + Qwen2.5-0.5B-Instruct backend.
+ * Sends prompt and generation parameters to the local FastAPI + DistilGPT2 backend.
  */
 export async function sendChatMessage(
   payload: SendChatPayload,

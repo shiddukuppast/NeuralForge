@@ -1,2 +1,5 @@
-Data/
+Dataset/
 Output/
+checkpoints
+logs
+.DS_Store

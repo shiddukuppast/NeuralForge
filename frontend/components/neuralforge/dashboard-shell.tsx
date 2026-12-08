@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   Check,
   Cpu,
+  LayoutDashboard,
   LogOut,
   Menu,
   MessageSquare,
@@ -64,6 +65,13 @@ function groupConversations(conversations: Conversation[]) {
   ].filter((g) => g.items.length > 0)
 }
 
+const PRIMARY_NAV = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard/chat', label: 'Chat', icon: MessageSquare },
+  { href: '/dashboard/model', label: 'Model Information', icon: Cpu },
+  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+] as const
+
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -71,6 +79,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const {
     conversations,
     activeChatId,
+    isLoadingHistory,
+    deletingChatId,
+    modelStatus,
     selectChat,
     createNewChat,
     renameChat,
@@ -81,11 +92,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
 
   const toggleSidebar = () => {
     setMenuOpenId(null)
+    setConfirmDeleteId(null)
     setRenamingId(null)
     setIsCollapsed((previous) => !previous)
   }
@@ -111,14 +124,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     [conversations],
   )
 
-  // Mobile drawer always renders expanded; desktop obeys isCollapsed
   const isRailCollapsed = isCollapsed && !mobileOpen
 
   const handleNewChat = () => {
     createNewChat()
     setMobileOpen(false)
-    if (pathname !== '/dashboard') {
-      router.push('/dashboard')
+    if (pathname !== '/dashboard/chat') {
+      router.push('/dashboard/chat')
     }
   }
 
@@ -126,8 +138,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     selectChat(id)
     setMobileOpen(false)
     setMenuOpenId(null)
-    if (pathname !== '/dashboard') {
-      router.push('/dashboard')
+    setConfirmDeleteId(null)
+    if (pathname !== '/dashboard/chat') {
+      router.push('/dashboard/chat')
     }
   }
 
@@ -135,6 +148,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     setRenamingId(conv.id)
     setRenameValue(conv.title)
     setMenuOpenId(null)
+    setConfirmDeleteId(null)
   }
 
   const commitRename = (id: string) => {
@@ -145,8 +159,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     setRenamingId(null)
   }
 
-  const handleSignOut = () => {
-    signOut()
+  const handleSignOut = async () => {
+    await signOut()
     router.push('/signin')
   }
 
@@ -162,11 +176,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   }
 
   const pageTitle =
-    pathname === '/dashboard/model'
-      ? 'Model Information'
-      : pathname === '/dashboard/settings'
-        ? 'Settings'
-        : 'Chat Workspace'
+    pathname === '/dashboard/chat'
+      ? 'Chat'
+      : pathname === '/dashboard/model'
+        ? 'Model Information'
+        : pathname === '/dashboard/settings'
+          ? 'Settings'
+          : 'Dashboard'
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[#080B12] text-[#F1F5F9]">
@@ -185,14 +201,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Left Sidebar: Fixed h-dvh, 3 independent flex sections */}
+      {/* Left Sidebar */}
       <aside
-        aria-label="Chat navigation sidebar"
+        aria-label="Primary navigation sidebar"
         className={`fixed inset-y-0 left-0 z-40 flex h-dvh shrink-0 flex-col overflow-x-hidden border-r border-[#222C3D]/80 bg-[#0B0F18] transition-[width,transform] duration-300 ease-in-out md:static ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         } ${isRailCollapsed ? 'w-[260px] md:w-[72px]' : 'w-[260px]'}`}
       >
-        {/* A. HEADER SECTION (Static, never scrolls) */}
+        {/* A. HEADER + PRIMARY NAVIGATION */}
         <div className="shrink-0 border-b border-[#222C3D]/60 px-3 pt-3 pb-3">
           <div
             className={`flex transition-all duration-300 ease-in-out ${
@@ -231,12 +247,54 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <div className="mt-2.5 flex justify-center">
+          <nav className="mt-3 space-y-1" aria-label="Workspace pages">
+            {PRIMARY_NAV.map(({ href, label, icon: Icon }) => {
+              const isActive =
+                href === '/dashboard'
+                  ? pathname === '/dashboard'
+                  : pathname.startsWith(href)
+
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileOpen(false)}
+                  title={label}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center rounded-lg py-2 text-xs font-medium transition-colors ${
+                    isRailCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
+                  } ${
+                    isActive
+                      ? 'border border-[#7965F5]/35 bg-[#161E2D] text-[#F1F5F9]'
+                      : 'border border-transparent text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9]'
+                  }`}
+                >
+                  <Icon
+                    size={15}
+                    className={`shrink-0 ${
+                      isActive ? 'text-[#9e8cfc]' : 'text-[#64748B]'
+                    }`}
+                  />
+                  <span
+                    className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
+                      isRailCollapsed
+                        ? 'max-w-0 opacity-0'
+                        : 'max-w-[160px] opacity-100'
+                    }`}
+                  >
+                    {label}
+                  </span>
+                </Link>
+              )
+            })}
+          </nav>
+
+          <div className="mt-3 flex justify-center">
             <button
               type="button"
               onClick={handleNewChat}
-              title="New Chat"
-              aria-label="New Chat"
+              title="New conversation"
+              aria-label="New conversation"
               className={`flex items-center justify-center rounded-lg border border-[#222C3D] bg-[#111827] text-xs font-medium text-[#F1F5F9] hover:border-[#7965F5]/50 hover:bg-[#161E2D] transition-all duration-200 ${
                 isRailCollapsed ? 'h-9 w-9 p-0' : 'w-full gap-2 px-3 py-2'
               }`}
@@ -246,18 +304,26 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
                   isRailCollapsed
                     ? 'max-w-0 opacity-0'
-                    : 'max-w-[120px] opacity-100'
+                    : 'max-w-[140px] opacity-100'
                 }`}
               >
-                New Chat
+                New conversation
               </span>
             </button>
           </div>
         </div>
 
-        {/* B. CONVERSATION HISTORY (Only scrollable section) */}
+        {/* B. CONVERSATION HISTORY (Scrollable) */}
         <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2">
-          {grouped.length === 0 ? (
+          {isLoadingHistory && grouped.length === 0 ? (
+            <div
+              className={`px-2 py-8 text-center text-xs text-[#64748B] transition-opacity duration-200 ${
+                isRailCollapsed ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              Loading conversations...
+            </div>
+          ) : grouped.length === 0 ? (
             <div
               className={`px-2 py-8 text-center text-xs text-[#64748B] transition-opacity duration-200 ${
                 isRailCollapsed ? 'opacity-0' : 'opacity-100'
@@ -280,7 +346,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 <div className="space-y-0.5">
                   {group.items.map((conv) => {
                     const isActive =
-                      pathname === '/dashboard' && activeChatId === conv.id
+                      pathname === '/dashboard/chat' && activeChatId === conv.id
                     const isMenuOpen = menuOpenId === conv.id
                     const isRenaming = renamingId === conv.id
 
@@ -358,6 +424,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation()
+                                  setConfirmDeleteId(null)
                                   setMenuOpenId(isMenuOpen ? null : conv.id)
                                 }}
                                 aria-label={`Actions for ${conv.title}`}
@@ -376,26 +443,64 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                               animate={{ opacity: 1, scale: 1, y: 0 }}
                               exit={{ opacity: 0, scale: 0.96, y: -4 }}
                               transition={{ duration: 0.12 }}
-                              className="absolute right-2 top-9 z-50 w-32 rounded-lg border border-[#222C3D] bg-[#161E2D] p-1 shadow-xl"
+                              className="absolute right-2 top-9 z-50 w-40 rounded-lg border border-[#222C3D] bg-[#161E2D] p-1 shadow-xl"
                             >
-                              <button
-                                type="button"
-                                onClick={() => startRename(conv)}
-                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-[#F1F5F9] hover:bg-[#111827]"
-                              >
-                                <Pencil size={12} /> Rename
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setMenuOpenId(null)
-                                  void deleteChat(conv.id)
-                                  showToast('Conversation deleted', 'info')
-                                }}
-                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-red-400 hover:bg-red-500/10"
-                              >
-                                <Trash2 size={12} /> Delete
-                              </button>
+                              {confirmDeleteId === conv.id ? (
+                                <div className="space-y-1 p-1">
+                                  <div className="px-1.5 text-[10.5px] font-medium text-[#CBD5E1]">
+                                    Delete conversation?
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={deletingChatId === conv.id}
+                                      onClick={async () => {
+                                        const res = await deleteChat(conv.id)
+                                        setConfirmDeleteId(null)
+                                        setMenuOpenId(null)
+                                        if (res.ok) {
+                                          showToast('Conversation deleted', 'info')
+                                        } else {
+                                          showToast(
+                                            res.error || 'Failed to delete conversation',
+                                            'error',
+                                          )
+                                        }
+                                      }}
+                                      className="flex-1 rounded-md bg-red-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-500 transition-colors"
+                                    >
+                                      {deletingChatId === conv.id ? 'Deleting...' : 'Confirm'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setConfirmDeleteId(null)
+                                        setMenuOpenId(null)
+                                      }}
+                                      className="rounded-md border border-[#222C3D] bg-[#111827] px-2 py-1 text-[11px] text-[#94A3B8] hover:text-[#F1F5F9]"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => startRename(conv)}
+                                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-[#F1F5F9] hover:bg-[#111827]"
+                                  >
+                                    <Pencil size={12} /> Rename
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(conv.id)}
+                                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-red-400 hover:bg-red-500/10"
+                                  >
+                                    <Trash2 size={12} /> Delete
+                                  </button>
+                                </>
+                              )}
                             </motion.div>
                           )}
                         </AnimatePresence>
@@ -408,58 +513,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        {/* C. FOOTER SECTION (Static, never scrolls) */}
-        <div className="shrink-0 border-t border-[#222C3D]/80 p-2.5 space-y-0.5">
-          <Link
-            href="/dashboard/model"
-            onClick={() => setMobileOpen(false)}
-            title="Model Information"
-            className={`flex items-center rounded-lg py-2 text-xs font-medium transition-colors ${
-              isRailCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
-            } ${
-              pathname === '/dashboard/model'
-                ? 'bg-[#161E2D] text-[#F1F5F9]'
-                : 'text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9]'
-            }`}
-          >
-            <Cpu size={15} className="shrink-0" />
-            <span
-              className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
-                isRailCollapsed
-                  ? 'max-w-0 opacity-0'
-                  : 'max-w-[160px] opacity-100'
-              }`}
-            >
-              Model Information
-            </span>
-          </Link>
-
-          <Link
-            href="/dashboard/settings"
-            onClick={() => setMobileOpen(false)}
-            title="Settings"
-            className={`flex items-center rounded-lg py-2 text-xs font-medium transition-colors ${
-              isRailCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
-            } ${
-              pathname === '/dashboard/settings'
-                ? 'bg-[#161E2D] text-[#F1F5F9]'
-                : 'text-[#94A3B8] hover:bg-[#111827] hover:text-[#F1F5F9]'
-            }`}
-          >
-            <Settings size={15} className="shrink-0" />
-            <span
-              className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
-                isRailCollapsed
-                  ? 'max-w-0 opacity-0'
-                  : 'max-w-[160px] opacity-100'
-              }`}
-            >
-              Settings
-            </span>
-          </Link>
-
+        {/* C. FOOTER SECTION (User session) */}
+        <div className="shrink-0 border-t border-[#222C3D]/80 p-2.5">
           {isRailCollapsed ? (
-            <div className="flex flex-col items-center gap-1.5 pt-1.5">
+            <div className="flex flex-col items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -479,7 +536,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </Link>
             </div>
           ) : (
-            <div className="mt-1.5 flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-[#111827] transition-colors">
+            <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-[#111827] transition-colors">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7965F5]/20 text-[10.5px] font-semibold text-[#9e8cfc]">
                 {user?.avatarInitials || 'NF'}
               </span>
@@ -488,7 +545,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   {user?.fullName || 'NeuralForge User'}
                 </div>
                 <div className="truncate text-[10px] text-[#64748B]">
-                  {session?.isDemo ? 'Demo session' : user?.email}
+                  {user?.email || 'Authenticated'}
                 </div>
               </div>
               <button
@@ -532,21 +589,38 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
             <div className="flex items-center gap-1.5 text-[12px] text-[#64748B]">
               <span>NeuralForge</span>
+              <span className="rounded border border-[#222C3D] bg-[#0D111B] px-1.5 py-0.5 font-mono text-[10px] text-[#9e8cfc]">
+                V1
+              </span>
               <span className="text-[#334155]">/</span>
               <strong className="font-medium text-[#F1F5F9]">{pageTitle}</strong>
             </div>
           </div>
 
-          <Link
-            href="/dashboard/model"
-            className="hidden h-7 items-center gap-1.5 rounded-md border border-[#222C3D] bg-[#0D111B] px-2 text-[11px] font-medium text-[#CBD5E1] hover:border-[#7965F5]/40 hover:bg-[#111827] transition-colors sm:inline-flex"
-          >
-            <Cpu size={12} className="text-[#7965F5]" />
-            <span>Qwen2.5-0.5B</span>
-            <span className="rounded bg-[#7965F5]/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#a594ff]">
-              LoRA
+          <div className="flex items-center gap-2">
+            <span
+              className={`hidden h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium sm:inline-flex ${
+                modelStatus === 'Loaded'
+                  ? 'border-[#22C55E]/30 bg-[#22C55E]/10 text-[#22C55E]'
+                  : 'border-[#222C3D] bg-[#0D111B] text-[#94A3B8]'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  modelStatus === 'Loaded' ? 'bg-[#22C55E]' : 'bg-[#64748B]'
+                }`}
+              />
+              {modelStatus}
             </span>
-          </Link>
+
+            <Link
+              href="/dashboard/model"
+              className="hidden h-7 items-center gap-1.5 rounded-md border border-[#222C3D] bg-[#0D111B] px-2 text-[11px] font-medium text-[#CBD5E1] hover:border-[#7965F5]/40 hover:bg-[#111827] transition-colors sm:inline-flex"
+            >
+              <Cpu size={12} className="text-[#7965F5]" />
+              <span>DistilGPT2</span>
+            </Link>
+          </div>
         </header>
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

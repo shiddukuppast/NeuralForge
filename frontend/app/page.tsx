@@ -2,13 +2,10 @@ import Link from 'next/link'
 import {
   ArrowDownRight,
   ArrowRight,
+  BookOpen,
   Cpu,
-  Database,
-  FileText,
-  Layers,
   MessageSquareText,
-  ShieldCheck,
-  Sparkles,
+  SlidersHorizontal,
   Terminal,
 } from 'lucide-react'
 import { HeroArchitecture } from '@/components/neuralforge/hero-architecture'
@@ -18,59 +15,59 @@ import { Brand } from '@/components/neuralforge/shared'
 const capabilities = [
   {
     icon: Cpu,
-    title: 'Fine-Tuned Intelligence',
-    desc: 'A locally hosted Transformer adapted with parameter-efficient LoRA matrices for focused reasoning.',
+    title: 'DistilGPT2 Causal LM',
+    desc: 'A 6-layer autoregressive GPT-2 transformer fine-tuned locally with next-token prediction.',
   },
   {
-    icon: FileText,
-    title: 'Document Intelligence',
-    desc: 'Upload PDF, TXT, and DOCX files to index and retrieve relevant context with semantic search.',
+    icon: BookOpen,
+    title: 'AI, ML & IoT Corpus',
+    desc: 'Trained on an educational plain-text corpus covering machine learning, transformers, and IoT systems.',
   },
   {
     icon: MessageSquareText,
-    title: 'Context-Aware Conversations',
-    desc: 'Combine retrieved document excerpts and conversation history for grounded, multi-turn answers.',
+    title: 'Local Conversational UI',
+    desc: 'Experiment with prompts, inspect generated continuations, and manage local session history.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Private Local Inference',
-    desc: 'Run inference locally without sending your prompts or documents to external LLM APIs.',
+    icon: SlidersHorizontal,
+    title: 'Sampling Controls',
+    desc: 'Tune temperature, max new tokens, top-k, top-p, and repetition penalty matching test.py.',
   },
 ] as const
 
 const workflowSteps = [
   {
     step: '01',
-    title: 'Ask or upload documents',
-    desc: 'Start a natural conversation or attach PDF, TXT, and DOCX knowledge files directly in the workspace.',
+    title: 'Prepare a domain prompt',
+    desc: 'Start from an AI, ML, or IoT prompt in the conversational workspace and adjust sampling settings.',
   },
   {
     step: '02',
-    title: 'Semantic RAG retrieval',
-    desc: 'When document knowledge is enabled, your query is embedded and matched against Qdrant vector chunks.',
+    title: 'Tokenize & run DistilGPT2',
+    desc: 'The local backend encodes the prompt with the GPT-2 BPE tokenizer and runs forward passes on CPU.',
   },
   {
     step: '03',
-    title: 'Grounded local generation',
-    desc: 'Retrieved context and chat history are injected into Qwen2.5-0.5B-Instruct with LoRA for local response generation.',
+    title: 'Sample & inspect output',
+    desc: 'Next-token probabilities are filtered via temperature, top-k, top-p, and repetition penalty.',
   },
 ] as const
 
-const fineTuneFlow = [
-  'Pretrained Model',
-  'Custom Dataset',
-  'LoRA Fine-Tuning',
-  'Fine-Tuned Model',
+const trainingFlow = [
+  'distilbert/distilgpt2',
+  'AI, ML & IoT Corpus',
+  'Next-Token Training',
+  'Saved Checkpoint',
   'Local Inference',
 ] as const
 
 const techStack = [
-  { name: 'Next.js & TypeScript', role: 'App Router conversational UI' },
-  { name: 'FastAPI', role: 'Local Python inference & RAG API' },
-  { name: 'PyTorch & Hugging Face', role: 'Transformer & LoRA execution' },
-  { name: 'Sentence Transformers', role: 'Dense document & query embeddings' },
-  { name: 'Qdrant', role: 'Semantic vector similarity search' },
-  { name: 'Qwen2.5-0.5B-Instruct', role: 'Compact local causal language model' },
+  { name: 'Next.js & TypeScript', role: 'V1 dashboard and chat interface' },
+  { name: 'PyTorch & Transformers', role: 'DistilGPT2 training & local CPU generation' },
+  { name: 'DistilGPT2', role: '6-layer causal language model (GPT2LMHeadModel)' },
+  { name: 'BPE Tokenizer', role: '50,257-token GPT-2 vocabulary encoding' },
+  { name: 'FastAPI (Backend API)', role: 'Local HTTP inference endpoint contract (/api/chat)' },
+  { name: 'AI, ML & IoT Corpus', role: '176-paragraph educational training dataset' },
 ] as const
 
 export default function Home() {
@@ -106,7 +103,7 @@ export default function Home() {
               Sign in
             </Link>
             <Link href="/dashboard" className="btn btn-primary btn-small">
-              Start Chatting <ArrowRight size={14} />
+              Open Workspace <ArrowRight size={14} />
             </Link>
           </div>
         </div>
@@ -118,29 +115,28 @@ export default function Home() {
           <FadeIn className="lg:col-span-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#222C3D] bg-[#111827] px-3 py-1 text-[11px] font-semibold tracking-[0.08em] text-[#94A3B8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#38BDF8]" />
-              LOCAL AI • FINE-TUNED TRANSFORMERS • RAG
+              NEURALFORGE V1 • LOCAL DISTILGPT2
             </div>
 
             <h1 className="mt-6 text-4xl font-semibold tracking-[-0.035em] text-[#F1F5F9] sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-              Intelligence,
+              Experiment with Your
               <br />
-              Built Around{' '}
-              <span className="text-[#9e8cfc]">Your Knowledge.</span>
+              <span className="text-[#9e8cfc]">Local Language Model.</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-[15.5px] leading-relaxed text-[#94A3B8]">
-              Experience conversational AI powered by fine-tuned Transformer
-              models and Retrieval-Augmented Generation. Your documents, your
-              knowledge, your AI.
+              NeuralForge V1 is an educational AI engineering workspace for
+              training, inspecting, and prompting a locally fine-tuned
+              DistilGPT2 model trained on an AI, ML, and IoT text corpus.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/dashboard" className="btn btn-primary">
+              <Link href="/dashboard/chat" className="btn btn-primary">
                 Start Chatting <ArrowRight size={15} />
               </Link>
-              <a href="#architecture" className="btn btn-ghost">
-                Explore Architecture <ArrowDownRight size={15} />
-              </a>
+              <Link href="/dashboard" className="btn btn-ghost">
+                Open Dashboard <ArrowDownRight size={15} />
+              </Link>
             </div>
           </FadeIn>
 
@@ -155,14 +151,14 @@ export default function Home() {
         <div className="shell">
           <FadeIn className="max-w-2xl">
             <span className="eyebrow">
-              <span className="dot" /> CORE CAPABILITIES
+              <span className="dot" /> V1 CAPABILITIES
             </span>
             <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#F1F5F9] sm:text-3xl">
-              Focused conversational intelligence, grounded in your files.
+              Built for hands-on local language model experimentation.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#94A3B8]">
-              Every layer is engineered for clarity, privacy, and direct control
-              over how your local model uses retrieved knowledge.
+              Understand how an autoregressive causal Transformer generates text
+              from domain fine-tuning and tunable decoding parameters.
             </p>
           </FadeIn>
 
@@ -192,15 +188,15 @@ export default function Home() {
           <FadeIn className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="eyebrow">
-                <span className="dot" /> HOW NEURALFORGE WORKS
+                <span className="dot" /> HOW V1 WORKS
               </span>
               <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#F1F5F9] sm:text-3xl">
-                From raw documents to contextual dialogue.
+                Direct autoregressive generation on local CPU.
               </h2>
             </div>
             <p className="max-w-md text-sm text-[#94A3B8]">
-              Switch seamlessly between general model reasoning and
-              document-grounded retrieval.
+              An honest educational sandbox for studying causal text completion
+              and decoding hyperparameters.
             </p>
           </FadeIn>
 
@@ -224,22 +220,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Alternating Architecture & Document Intelligence */}
+      {/* Architecture */}
       <section id="architecture" className="bg-[#0D111B] py-20 sm:py-24 border-b border-[#222C3D]/70">
-        <div className="shell space-y-16">
-          {/* Fine-Tuned Model Architecture */}
+        <div className="shell">
           <FadeIn className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <span className="eyebrow">
                 <span className="dot" /> FINE-TUNED MODEL ARCHITECTURE
               </span>
               <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#F1F5F9]">
-                Parameter-efficient LoRA adaptation on Qwen2.5-0.5B.
+                Causal language modeling on DistilGPT2.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#94A3B8]">
-                Instead of retraining every parameter, NeuralForge freezes the
-                base Causal Transformer and trains compact LoRA adapter weights
-                for efficient local CPU execution.
+                NeuralForge V1 fine-tunes <code className="text-[#CBD5E1]">distilbert/distilgpt2</code>{' '}
+                using <code className="text-[#CBD5E1]">DataCollatorForLanguageModeling</code>{' '}
+                (<code className="text-[#CBD5E1]">mlm=False</code>) across 5
+                epochs on an educational AI, ML, and IoT corpus.
               </p>
               <Link
                 href="/dashboard/model"
@@ -252,14 +248,14 @@ export default function Home() {
             <div className="rounded-xl border border-[#222C3D] bg-[#111827] p-6 lg:col-span-7">
               <div className="mb-4 flex items-center justify-between text-xs text-[#94A3B8]">
                 <span className="font-medium text-[#F1F5F9]">
-                  Model Adaptation Pipeline
+                  V1 Training & Inference Pipeline
                 </span>
                 <span className="font-mono text-[10px] uppercase tracking-wider">
-                  PEFT / LoRA
+                  GPT2LMHeadModel
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                {fineTuneFlow.map((step, i) => (
+                {trainingFlow.map((step, i) => (
                   <div key={step} className="flex items-center gap-2.5">
                     {i > 0 && <ArrowRight size={14} className="text-[#64748B]" />}
                     <span className="rounded-lg border border-[#222C3D] bg-[#0D111B] px-3 py-2 text-xs font-medium text-[#F1F5F9]">
@@ -268,54 +264,6 @@ export default function Home() {
                   </div>
                 ))}
               </div>
-            </div>
-          </FadeIn>
-
-          {/* Document Intelligence & RAG Workflow */}
-          <FadeIn className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-            <div className="order-2 rounded-xl border border-[#222C3D] bg-[#111827] p-6 lg:order-1 lg:col-span-7">
-              <div className="mb-4 flex items-center justify-between text-xs">
-                <span className="font-medium text-[#F1F5F9]">
-                  RAG Retrieval & Citation Flow
-                </span>
-                <span className="rounded border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-2 py-0.5 font-mono text-[10px] text-[#38BDF8]">
-                  USE DOCUMENT KNOWLEDGE
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {[
-                  ['Document Ingestion', 'PDF, TXT, and DOCX chunking'],
-                  ['Vector Indexing', 'Sentence Transformers + Qdrant'],
-                  ['Similarity Search', 'Top-K chunk retrieval per query'],
-                  ['Source Transparency', 'Expandable excerpts & scores'],
-                ].map(([title, sub]) => (
-                  <div
-                    key={title}
-                    className="rounded-lg border border-[#222C3D] bg-[#0D111B] p-3.5"
-                  >
-                    <div className="text-xs font-semibold text-[#F1F5F9]">
-                      {title}
-                    </div>
-                    <div className="mt-1 text-[11.5px] text-[#94A3B8]">
-                      {sub}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="order-1 lg:order-2 lg:col-span-5">
-              <span className="eyebrow">
-                <span className="dot" /> DOCUMENT INTELLIGENCE
-              </span>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#F1F5F9]">
-                Transparent retrieval with verifiable sources.
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#94A3B8]">
-                Toggle document knowledge on or off directly from the chat
-                input. When enabled, retrieved excerpts and similarity scores
-                appear in expandable source cards beneath each answer.
-              </p>
             </div>
           </FadeIn>
         </div>
@@ -329,7 +277,7 @@ export default function Home() {
               <span className="dot" /> TECHNOLOGY STACK
             </span>
             <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#F1F5F9]">
-              Built on modern open-source AI infrastructure.
+              Focused V1 local AI stack.
             </h2>
           </FadeIn>
 
@@ -359,21 +307,21 @@ export default function Home() {
           <div>
             <Brand />
             <p className="mt-1.5 text-xs text-[#64748B]">
-              Intelligence, Built Around Your Knowledge.
+              NeuralForge V1 · Local Fine-Tuned DistilGPT2 Experiment.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-xs text-[#94A3B8]">
-            <a href="#capabilities" className="hover:text-[#F1F5F9]">
-              Capabilities
-            </a>
-            <a href="#architecture" className="hover:text-[#F1F5F9]">
-              Architecture
-            </a>
             <Link href="/dashboard" className="hover:text-[#F1F5F9]">
-              Chat Workspace
+              Dashboard
+            </Link>
+            <Link href="/dashboard/chat" className="hover:text-[#F1F5F9]">
+              Chat
             </Link>
             <Link href="/dashboard/model" className="hover:text-[#F1F5F9]">
               Model Info
+            </Link>
+            <Link href="/dashboard/settings" className="hover:text-[#F1F5F9]">
+              Settings
             </Link>
             <span className="text-[#64748B]">© 2026 NeuralForge</span>
           </div>

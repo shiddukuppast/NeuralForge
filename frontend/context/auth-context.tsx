@@ -9,10 +9,9 @@ import {
   type ReactNode,
 } from 'react'
 import {
-  clearSession,
-  createDemoSession,
-  getSavedSession,
+  fetchCurrentUser,
   login,
+  logout,
   signup,
   type SignInPayload,
   type SignUpPayload,
@@ -24,10 +23,10 @@ interface AuthContextValue {
   user: User | null
   isLoading: boolean
   isAuthenticated: boolean
-  signIn: (payload: SignInPayload) => Promise<{ usedMockFallback: boolean }>
-  signUp: (payload: SignUpPayload) => Promise<{ usedMockFallback: boolean }>
-  signOut: () => void
-  enterDemoMode: () => AuthSession
+  signIn: (payload: SignInPayload) => Promise<void>
+  signUp: (payload: SignUpPayload) => Promise<void>
+  signOut: () => Promise<void>
+  refreshSession: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -36,33 +35,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
-    const saved = getSavedSession()
-    setSession(saved)
-    setIsLoading(false)
+  const verifySession = useCallback(async () => {
+    try {
+      const active = await fetchCurrentUser()
+      setSession(active)
+    } catch {
+      // Backend unreachable or network error: leave session unauthenticated
+      setSession(null)
+    } finally {
+      setIsLoading(false)
+    }
   }, [])
 
+  useEffect(() => {
+    void verifySession()
+  }, [verifySession])
+
   const handleSignIn = useCallback(async (payload: SignInPayload) => {
-    const result = await login(payload)
-    setSession(result.session)
-    return { usedMockFallback: result.usedMockFallback }
+    const authSession = await login(payload)
+    setSession(authSession)
   }, [])
 
   const handleSignUp = useCallback(async (payload: SignUpPayload) => {
-    const result = await signup(payload)
-    setSession(result.session)
-    return { usedMockFallback: result.usedMockFallback }
+    const authSession = await signup(payload)
+    setSession(authSession)
   }, [])
 
-  const handleSignOut = useCallback(() => {
-    clearSession()
+  const handleSignOut = useCallback(async () => {
+    await logout()
     setSession(null)
-  }, [])
-
-  const handleEnterDemoMode = useCallback(() => {
-    const demo = createDemoSession()
-    setSession(demo)
-    return demo
   }, [])
 
   return (
@@ -75,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn: handleSignIn,
         signUp: handleSignUp,
         signOut: handleSignOut,
-        enterDemoMode: handleEnterDemoMode,
+        refreshSession: verifySession,
       }}
     >
       {children}

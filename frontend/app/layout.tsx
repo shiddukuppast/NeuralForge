@@ -7,9 +7,9 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
 export const metadata: Metadata = {
-  title: 'NeuralForge — Local Fine-Tuned LLM & RAG Chatbot',
+  title: 'NeuralForge V1 — Local Fine-Tuned DistilGPT2 Workspace',
   description:
-    'Intelligence, Built Around Your Knowledge. Conversational AI powered by locally hosted LoRA fine-tuned Transformer models and Retrieval-Augmented Generation.',
+    'Educational AI engineering workspace for experimenting with a locally fine-tuned DistilGPT2 causal language model trained on an AI, ML, and IoT text corpus.',
 }
 
 export const viewport: Viewport = {

@@ -3,28 +3,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUpRight,
   Check,
-  ChevronDown,
-  ChevronRight,
   Copy,
   Cpu,
-  Database,
-  FileText,
+  Layers,
+  Radio,
   RotateCcw,
-  SlidersHorizontal,
-  Sparkles,
+  Terminal,
 } from 'lucide-react'
 import { useChat } from '@/context/chat-context'
-import { SUGGESTED_PROMPTS } from '@/lib/mock-data'
+import { STARTER_PROMPTS } from '@/lib/v1-config'
 import type { ChatMessage } from '@/types'
 import { MarkdownRenderer } from './markdown-renderer'
 import { useToast } from './toast'
 
 const EASE = [0.22, 1, 0.36, 1] as const
 
-const PROMPT_ICONS = [Cpu, SlidersHorizontal, Database, FileText] as const
+const PROMPT_ICONS = [Cpu, Layers, Radio, Terminal] as const
 
 function formatTime(iso: string): string {
   try {
@@ -72,80 +70,16 @@ function NeuralForgeAvatar({ pulsing = false }: { pulsing?: boolean }) {
   )
 }
 
-function SourcesAccordion({ message }: { message: ChatMessage }) {
-  const [expanded, setExpanded] = useState(false)
-  const sources = message.sources
-  if (!sources || sources.length === 0) return null
-
-  return (
-    <div className="mt-4">
-      <button
-        type="button"
-        onClick={() => setExpanded((prev) => !prev)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-[#222C3D] bg-[#111827] px-2.5 py-1.5 text-xs font-medium text-[#94A3B8] hover:border-[#334155] hover:text-[#F1F5F9] transition-colors"
-      >
-        {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        <Database size={12} className="text-[#38BDF8]" />
-        <span>Sources used ({sources.length})</span>
-        {sources.some((s) => s.isDemo) && (
-          <span className="ml-1 rounded border border-[#222C3D] bg-[#161E2D] px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-[#9e8cfc]">
-            DEMO
-          </span>
-        )}
-      </button>
-
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2, ease: EASE }}
-            className="overflow-hidden"
-          >
-            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {sources.map((src) => (
-                <div
-                  key={src.id}
-                  className="rounded-lg border border-[#222C3D] bg-[#0D111B] p-3 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[#F1F5F9]">
-                      <FileText size={12} className="shrink-0 text-[#7965F5]" />
-                      <span className="truncate">{src.documentName}</span>
-                    </span>
-                    <span className="shrink-0 rounded bg-[#38BDF8]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#38BDF8]">
-                      {(src.similarityScore * 100).toFixed(0)}%
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[10.5px] text-[#64748B]">
-                    {src.chunkReference}
-                  </div>
-                  <p className="mt-2 line-clamp-3 leading-relaxed text-[#94A3B8]">
-                    “{src.excerpt}”
-                  </p>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
 function AssistantMessage({
   message,
   isLast,
   showTimestamp,
   onRegenerate,
-  onLoadDemo,
 }: {
   message: ChatMessage
   isLast: boolean
   showTimestamp: boolean
   onRegenerate: () => void
-  onLoadDemo: () => void
 }) {
   const [copied, setCopied] = useState(false)
   const { showToast } = useToast()
@@ -173,16 +107,11 @@ function AssistantMessage({
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-[#F1F5F9]">
-            NeuralForge
+            NeuralForge · DistilGPT2
           </span>
-          {message.usedRag && (
-            <span className="rounded border border-[#38BDF8]/25 bg-[#38BDF8]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#38BDF8]">
-              RAG
-            </span>
-          )}
-          {message.isDemo && (
-            <span className="rounded border border-[#222C3D] bg-[#111827] px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-[#94A3B8]">
-              DEMO
+          {message.isError && (
+            <span className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+              <AlertTriangle size={10} /> Error
             </span>
           )}
           {showTimestamp && (
@@ -195,27 +124,12 @@ function AssistantMessage({
         <div
           className={
             message.isError
-              ? 'rounded-xl border border-[#222C3D] bg-[#0D111B] p-4'
+              ? 'rounded-xl border border-amber-500/25 bg-[#0D111B] p-4'
               : 'text-[#F1F5F9]'
           }
         >
           <MarkdownRenderer content={message.content} />
-
-          {message.isError && (
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-[#222C3D] pt-3">
-              <button
-                type="button"
-                onClick={onLoadDemo}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#222C3D] bg-[#161E2D] px-3 py-1.5 text-xs font-medium text-[#F1F5F9] hover:border-[#7965F5]/60 transition-colors"
-              >
-                <Sparkles size={13} className="text-[#7965F5]" /> Preview Demo
-                Conversation
-              </button>
-            </div>
-          )}
         </div>
-
-        <SourcesAccordion message={message} />
 
         <div className="mt-2.5 flex items-center gap-1 opacity-85 group-hover:opacity-100 transition-opacity">
           <button
@@ -240,7 +154,7 @@ function AssistantMessage({
               onClick={onRegenerate}
               className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-[#64748B] hover:bg-[#111827] hover:text-[#F1F5F9] transition-colors"
             >
-              <RotateCcw size={12} /> Regenerate
+              <RotateCcw size={12} /> {message.isError ? 'Retry' : 'Regenerate'}
             </button>
           )}
         </div>
@@ -257,9 +171,11 @@ export function ChatMessages({
   const {
     activeConversation,
     isSending,
+    isLoadingConversation,
+    conversationError,
+    clearConversationError,
     settings,
     regenerateLastResponse,
-    loadDemoConversations,
   } = useChat()
 
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -283,7 +199,6 @@ export function ChatMessages({
     bottomRef.current?.scrollIntoView({ behavior, block: 'end' })
   }, [])
 
-  // Reset scroll state when switching conversations
   useEffect(() => {
     isNearBottomRef.current = true
     setShowScrollButton(false)
@@ -294,7 +209,6 @@ export function ChatMessages({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversation?.id])
 
-  // Smart auto-scroll: follow when user sends a message or is already near bottom
   useEffect(() => {
     const lastMsg = messages[messages.length - 1]
     const addedNewMessage = messages.length > prevMessageCountRef.current
@@ -308,11 +222,46 @@ export function ChatMessages({
     }
   }, [messages, isSending, scrollToBottom])
 
+  if (conversationError) {
+    return (
+      <div className="flex min-h-0 flex-1 items-center justify-center px-4 py-8">
+        <div className="max-w-md rounded-xl border border-amber-500/30 bg-[#0D111B] p-5 text-center text-xs">
+          <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
+            <AlertTriangle size={16} />
+          </div>
+          <div className="font-semibold text-[#F1F5F9]">
+            Unable to load conversation
+          </div>
+          <p className="mt-1.5 leading-relaxed text-[#94A3B8]">
+            {conversationError}
+          </p>
+          <button
+            type="button"
+            onClick={clearConversationError}
+            className="btn btn-small mt-4"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (isLoadingConversation && activeConversation && messages.length === 0) {
+    return (
+      <div className="flex min-h-0 flex-1 items-center justify-center px-4 py-8">
+        <div className="flex items-center gap-2.5 text-xs text-[#94A3B8]">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#7965F5]" />
+          Loading conversation history...
+        </div>
+      </div>
+    )
+  }
+
   if (!activeConversation || messages.length === 0) {
     return (
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-8 sm:px-8">
         <div className="mx-auto flex min-h-full w-full max-w-[900px] flex-col items-center justify-center text-center">
-          {/* Sophisticated NeuralForge icon with subtle animated glow */}
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -336,7 +285,7 @@ export function ChatMessages({
             transition={{ duration: 0.3, delay: 0.06, ease: EASE }}
             className="text-2xl font-semibold tracking-[-0.03em] text-[#F1F5F9] sm:text-3xl"
           >
-            Where should we begin?
+            Experiment with DistilGPT2
           </motion.h1>
 
           <motion.p
@@ -345,12 +294,13 @@ export function ChatMessages({
             transition={{ duration: 0.3, delay: 0.12, ease: EASE }}
             className="mt-2.5 max-w-lg text-sm leading-relaxed text-[#94A3B8]"
           >
-            Explore ideas, understand complex concepts, or bring your documents
-            into the conversation.
+            This is an experimental locally fine-tuned causal language model
+            trained on an AI, ML, and IoT text corpus — not a general-purpose
+            ChatGPT replacement. Try a completion prompt below.
           </motion.p>
 
           <div className="mt-8 grid w-full max-w-2xl grid-cols-1 gap-3 text-left sm:grid-cols-2">
-            {SUGGESTED_PROMPTS.map((item, idx) => {
+            {STARTER_PROMPTS.map((item, idx) => {
               const Icon = PROMPT_ICONS[idx % PROMPT_ICONS.length]
               return (
                 <motion.button
@@ -364,7 +314,7 @@ export function ChatMessages({
                     ease: EASE,
                   }}
                   onClick={() => onSelectPrompt(item.prompt)}
-                  className="group flex min-h-[96px] flex-col justify-between rounded-xl border border-[#222C3D] bg-[#111827] p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#7965F5]/50 hover:bg-[#161E2D]"
+                  className="group flex min-h-[92px] flex-col justify-between rounded-xl border border-[#222C3D] bg-[#111827] p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#7965F5]/50 hover:bg-[#161E2D]"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F1F5F9] group-hover:text-[#9e8cfc] transition-colors">
@@ -376,8 +326,8 @@ export function ChatMessages({
                       className="shrink-0 text-[#64748B] group-hover:text-[#9e8cfc] transition-colors"
                     />
                   </div>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#94A3B8]">
-                    {item.prompt}
+                  <p className="mt-2 line-clamp-2 font-mono text-[11.5px] leading-relaxed text-[#94A3B8]">
+                    “{item.prompt}...”
                   </p>
                 </motion.button>
               )
@@ -430,7 +380,6 @@ export function ChatMessages({
                   isLast={idx === lastAssistantIndex && !isSending}
                   showTimestamp={settings.showTimestamps}
                   onRegenerate={regenerateLastResponse}
-                  onLoadDemo={loadDemoConversations}
                 />
               )}
             </div>
@@ -451,7 +400,7 @@ export function ChatMessages({
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7965F5] [animation-delay:-0.15s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7965F5]" />
                   </span>
-                  <span>NeuralForge is thinking...</span>
+                  <span>Generating local response...</span>
                 </div>
                 <div className="space-y-2">
                   <div className="h-3 w-3/4 animate-pulse rounded bg-[#161E2D]" />

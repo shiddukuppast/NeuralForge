@@ -3,30 +3,23 @@
 import { motion } from 'motion/react'
 
 const NODES = [
-  { id: 'q', x: 76, y: 110, label: 'Query', accent: '#38BDF8', r: 7 },
-  { id: 'e1', x: 185, y: 65, label: 'Embed', accent: '#7965F5', r: 6 },
-  { id: 'e2', x: 185, y: 155, label: 'Context', accent: '#7965F5', r: 6 },
-  { id: 'rag', x: 295, y: 110, label: 'Qdrant RAG', accent: '#38BDF8', r: 8 },
-  { id: 'lora', x: 295, y: 225, label: 'LoRA Adapter', accent: '#7965F5', r: 7 },
-  { id: 'llm', x: 405, y: 155, label: 'Qwen2.5-0.5B', accent: '#7965F5', r: 10 },
-  { id: 'out', x: 488, y: 155, label: 'Response', accent: '#22C55E', r: 7 },
+  { id: 'prompt', x: 64, y: 140, label: 'Prompt', accent: '#38BDF8', r: 7 },
+  { id: 'tok', x: 170, y: 140, label: 'BPE Tokens', accent: '#7965F5', r: 6 },
+  { id: 'gpt', x: 286, y: 140, label: 'DistilGPT2', accent: '#7965F5', r: 10 },
+  { id: 'sample', x: 398, y: 140, label: 'Sampling', accent: '#38BDF8', r: 7 },
+  { id: 'out', x: 488, y: 140, label: 'Output', accent: '#22C55E', r: 7 },
 ] as const
 
 const EDGES = [
-  { from: [76, 110], to: [185, 65], delay: 0 },
-  { from: [76, 110], to: [185, 155], delay: 0.4 },
-  { from: [185, 65], to: [295, 110], delay: 0.8 },
-  { from: [185, 155], to: [295, 110], delay: 1.1 },
-  { from: [185, 155], to: [295, 225], delay: 1.4 },
-  { from: [295, 110], to: [405, 155], delay: 1.7 },
-  { from: [295, 225], to: [405, 155], delay: 2.0 },
-  { from: [405, 155], to: [488, 155], delay: 2.3 },
+  { from: [64, 140], to: [170, 140], delay: 0 },
+  { from: [170, 140], to: [286, 140], delay: 0.55 },
+  { from: [286, 140], to: [398, 140], delay: 1.1 },
+  { from: [398, 140], to: [488, 140], delay: 1.65 },
 ] as const
 
 export function HeroArchitecture() {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-[#222C3D] bg-[#0D111B] p-5 shadow-2xl">
-      {/* Subtle architectural grid */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-25"
@@ -41,20 +34,20 @@ export function HeroArchitecture() {
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
           <span className="font-mono text-[11px] font-medium tracking-wider text-[#94A3B8]">
-            LOCAL INFERENCE GRAPH
+            V1 INFERENCE PIPELINE
           </span>
         </div>
         <span className="rounded-md border border-[#222C3D] bg-[#111827] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8]">
-          Qwen2.5-0.5B · LoRA
+          DistilGPT2 · Causal LM
         </span>
       </div>
 
       <div className="relative my-3">
         <svg
-          viewBox="0 0 540 280"
+          viewBox="0 0 540 250"
           className="h-auto w-full"
           role="img"
-          aria-label="Abstract neural network and RAG retrieval architecture"
+          aria-label="DistilGPT2 local causal language model inference pipeline"
         >
           <defs>
             <filter id="nodeGlow" x="-40%" y="-40%" width="180%" height="180%">
@@ -66,10 +59,9 @@ export function HeroArchitecture() {
             </filter>
           </defs>
 
-          {/* Background subtle rings around the Transformer core */}
           <circle
-            cx="405"
-            cy="155"
+            cx="286"
+            cy="140"
             r="46"
             fill="none"
             stroke="#222C3D"
@@ -77,15 +69,26 @@ export function HeroArchitecture() {
             strokeWidth="1"
           />
           <circle
-            cx="295"
-            cy="110"
-            r="34"
+            cx="286"
+            cy="140"
+            r="72"
             fill="none"
             stroke="#222C3D"
+            strokeOpacity="0.6"
             strokeWidth="1"
           />
 
-          {/* Connection lines */}
+          <text
+            x="286"
+            y="48"
+            textAnchor="middle"
+            fill="#64748B"
+            fontSize="10"
+            fontFamily="var(--font-geist-mono), monospace"
+          >
+            6 LAYERS · 12 HEADS · 768 DIM · NEXT-TOKEN PREDICTION
+          </text>
+
           {EDGES.map((edge, idx) => (
             <g key={idx}>
               <line
@@ -96,9 +99,8 @@ export function HeroArchitecture() {
                 stroke="#222C3D"
                 strokeWidth="1.5"
               />
-              {/* Flowing data particle */}
               <motion.circle
-                r="2.4"
+                r="2.6"
                 fill={idx % 2 === 0 ? '#38BDF8' : '#7965F5'}
                 initial={{
                   cx: edge.from[0],
@@ -111,17 +113,16 @@ export function HeroArchitecture() {
                   opacity: [0, 1, 1, 0],
                 }}
                 transition={{
-                  duration: 2.2,
+                  duration: 1.8,
                   delay: edge.delay,
                   repeat: Infinity,
-                  repeatDelay: 1.4,
+                  repeatDelay: 1.2,
                   ease: 'easeInOut',
                 }}
               />
             </g>
           ))}
 
-          {/* Neural nodes */}
           {NODES.map((node) => (
             <g key={node.id}>
               <circle
@@ -142,7 +143,7 @@ export function HeroArchitecture() {
               />
               <text
                 x={node.x}
-                y={node.y + node.r + 18}
+                y={node.y + node.r + 20}
                 textAnchor="middle"
                 fill="#94A3B8"
                 fontSize="10.5"
@@ -155,15 +156,14 @@ export function HeroArchitecture() {
         </svg>
       </div>
 
-      {/* Bottom status strip */}
       <div className="relative grid grid-cols-3 gap-2 border-t border-[#222C3D] pt-3.5 text-[11px]">
         <div className="rounded-lg border border-[#222C3D] bg-[#111827] px-3 py-2">
           <div className="text-[#64748B]">Model</div>
-          <div className="mt-0.5 font-medium text-[#F1F5F9]">LoRA Causal LM</div>
+          <div className="mt-0.5 font-medium text-[#F1F5F9]">DistilGPT2</div>
         </div>
         <div className="rounded-lg border border-[#222C3D] bg-[#111827] px-3 py-2">
-          <div className="text-[#64748B]">Retrieval</div>
-          <div className="mt-0.5 font-medium text-[#38BDF8]">Qdrant Vector</div>
+          <div className="text-[#64748B]">Corpus</div>
+          <div className="mt-0.5 font-medium text-[#38BDF8]">AI, ML & IoT</div>
         </div>
         <div className="rounded-lg border border-[#222C3D] bg-[#111827] px-3 py-2">
           <div className="text-[#64748B]">Execution</div>
