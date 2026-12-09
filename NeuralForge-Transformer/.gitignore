@@ -2,4 +2,11 @@ Dataset/
 Output/
 checkpoints
 logs
+*.log
+*.tmp
 .DS_Store
+**/.DS_Store
+.pipeline.lock
+__pycache__/
+*.py[cod]
+data/
