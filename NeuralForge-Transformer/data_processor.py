@@ -6,12 +6,16 @@ import random
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from torch.utils.data import Dataset
-from transformers import PreTrainedTokenizerBase
 
 from config import PipelineConfig
 from metadata_manager import MetadataManager
+from pdf_extractor import PdfExtractionError, extract_pdf_to_text
+
+if TYPE_CHECKING:
+    from transformers import PreTrainedTokenizerBase
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +35,14 @@ class ParagraphRef:
 class ValidatedDatasetFile:
     path: Path
     filename: str
+    source_type: str
     sha256: str
+    content_sha256: str
     paragraph_refs: list[ParagraphRef]
+    word_count: int
+    extracted_txt_path: Path | None = None
+    num_pages: int | None = None
+    processing_status: str = "validated"
 
 
 @dataclass
@@ -55,7 +65,7 @@ class PreparedDatasets:
 class StreamingParagraphDataset(Dataset):
     """
     Memory-efficient PyTorch Dataset that reads paragraph slices by byte offset
-    and tokenizes on demand instead of loading entire .txt corpora into memory.
+    and tokenizes on demand instead of loading entire corpora into memory.
     """
 
     def __init__(
@@ -99,6 +109,14 @@ def compute_file_sha256(file_path: Path) -> str:
                 break
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def count_words_streaming(file_path: Path) -> int:
+    total = 0
+    with open(file_path, "r", encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            total += len(line.split())
+    return total
 
 
 def iter_paragraph_refs(
@@ -151,7 +169,7 @@ def iter_paragraph_refs(
 
 
 class DataProcessor:
-    """Discovers, deduplicates, validates, tokenizes, and archives incoming datasets."""
+    """Discovers, extracts (PDF), deduplicates, validates, tokenizes, and archives datasets."""
 
     def __init__(
         self, config: PipelineConfig, metadata_manager: MetadataManager
@@ -196,6 +214,7 @@ class DataProcessor:
 
         known_hashes = self._collect_existing_trained_hashes()
         batch_hashes: set[str] = set()
+        batch_content_hashes: set[str] = set()
         files_to_process: list[ValidatedDatasetFile] = []
         skipped_duplicates: list[str] = []
         total_paragraphs = 0
@@ -216,25 +235,91 @@ class DataProcessor:
                 skipped_duplicates.append(file_path.name)
                 continue
 
-            refs = list(
-                iter_paragraph_refs(file_path, self.config.min_paragraph_chars)
-            )
-            if not refs:
-                raise DatasetValidationError(
-                    f"Dataset '{file_path.name}' contains no valid paragraphs longer than "
-                    f"{self.config.min_paragraph_chars} characters."
+            ext = file_path.suffix.lower()
+            if ext == ".pdf":
+                processed_txt_path = (
+                    self.config.processed_dir
+                    / f"{file_path.stem}_{file_hash[:8]}.txt"
                 )
+                try:
+                    extraction = extract_pdf_to_text(
+                        pdf_path=file_path,
+                        output_txt_path=processed_txt_path,
+                        min_paragraph_chars=self.config.min_paragraph_chars,
+                        scanned_min_chars_per_page=self.config.scanned_pdf_min_chars_per_page,
+                    )
+                except PdfExtractionError:
+                    raise
 
-            batch_hashes.add(file_hash)
-            files_to_process.append(
-                ValidatedDatasetFile(
-                    path=file_path,
-                    filename=file_path.name,
-                    sha256=file_hash,
-                    paragraph_refs=refs,
+                content_hash = compute_file_sha256(extraction.extracted_txt_path)
+                if (
+                    content_hash in known_hashes
+                    or content_hash in batch_content_hashes
+                ):
+                    logger.info(
+                        "Skipping PDF '%s': extracted text duplicates an already-processed dataset.",
+                        file_path.name,
+                    )
+                    skipped_duplicates.append(file_path.name)
+                    continue
+
+                refs = list(
+                    iter_paragraph_refs(
+                        extraction.extracted_txt_path,
+                        self.config.min_paragraph_chars,
+                    )
                 )
-            )
-            total_paragraphs += len(refs)
+                if not refs:
+                    raise DatasetValidationError(
+                        f"Extracted PDF '{file_path.name}' contains no valid paragraphs longer than "
+                        f"{self.config.min_paragraph_chars} characters."
+                    )
+
+                batch_hashes.add(file_hash)
+                batch_content_hashes.add(content_hash)
+                files_to_process.append(
+                    ValidatedDatasetFile(
+                        path=file_path,
+                        filename=file_path.name,
+                        source_type="pdf",
+                        sha256=file_hash,
+                        content_sha256=content_hash,
+                        paragraph_refs=refs,
+                        word_count=extraction.extracted_word_count,
+                        extracted_txt_path=extraction.extracted_txt_path,
+                        num_pages=extraction.num_pages,
+                        processing_status=extraction.status,
+                    )
+                )
+                total_paragraphs += len(refs)
+            else:
+                refs = list(
+                    iter_paragraph_refs(file_path, self.config.min_paragraph_chars)
+                )
+                if not refs:
+                    raise DatasetValidationError(
+                        f"Dataset '{file_path.name}' contains no valid paragraphs longer than "
+                        f"{self.config.min_paragraph_chars} characters."
+                    )
+
+                word_count = count_words_streaming(file_path)
+                batch_hashes.add(file_hash)
+                batch_content_hashes.add(file_hash)
+                files_to_process.append(
+                    ValidatedDatasetFile(
+                        path=file_path,
+                        filename=file_path.name,
+                        source_type="txt",
+                        sha256=file_hash,
+                        content_sha256=file_hash,
+                        paragraph_refs=refs,
+                        word_count=word_count,
+                        extracted_txt_path=None,
+                        num_pages=None,
+                        processing_status="validated",
+                    )
+                )
+                total_paragraphs += len(refs)
 
         if files_to_process and total_paragraphs < self.config.min_paragraphs_required:
             raise DatasetValidationError(
@@ -296,21 +381,32 @@ class DataProcessor:
     def _sample_replay_paragraphs(
         self, target_count: int, rng: random.Random
     ) -> list[ParagraphRef]:
-        """Reservoir-sample paragraphs from previously archived .txt files to mitigate forgetting."""
-        if not self.config.trained_data_dir.exists() or target_count <= 0:
+        """Reservoir-sample paragraphs from archived .txt files and trained PDF extractions."""
+        if target_count <= 0:
             return []
 
-        archived_files = sorted(
-            p
-            for p in self.config.trained_data_dir.iterdir()
-            if p.is_file() and p.suffix.lower() in self.config.supported_extensions
-        )
-        if not archived_files:
+        replay_sources: list[Path] = []
+        seen_paths: set[Path] = set()
+
+        if self.config.trained_data_dir.exists():
+            for p in sorted(self.config.trained_data_dir.iterdir()):
+                if p.is_file() and p.suffix.lower() == ".txt":
+                    resolved = p.resolve()
+                    seen_paths.add(resolved)
+                    replay_sources.append(resolved)
+
+        for p in self.metadata_manager.get_successful_extracted_files():
+            resolved = p.resolve()
+            if resolved not in seen_paths:
+                seen_paths.add(resolved)
+                replay_sources.append(resolved)
+
+        if not replay_sources:
             return []
 
         reservoir: list[ParagraphRef] = []
         seen = 0
-        for path in archived_files:
+        for path in replay_sources:
             try:
                 for ref in iter_paragraph_refs(
                     path, self.config.min_paragraph_chars
@@ -329,7 +425,7 @@ class DataProcessor:
     def archive_datasets(
         self, files: list[ValidatedDatasetFile], version: int
     ) -> list[str]:
-        """Move successfully trained datasets from data/incoming/ to data/trained_data/."""
+        """Move successfully trained datasets (.txt and .pdf) from data/incoming/ to data/trained_data/."""
         self.config.trained_data_dir.mkdir(parents=True, exist_ok=True)
         archived_names: list[str] = []
 

@@ -60,7 +60,7 @@ class MetadataManager:
         return self.load_history()
 
     def get_processed_hashes(self) -> set[str]:
-        """Return SHA-256 hashes of datasets from successful training runs only."""
+        """Return SHA-256 hashes of datasets and extracted contents from successful runs."""
         history = self.load_history()
         hashes: set[str] = set()
         for run in history["training_runs"]:
@@ -69,12 +69,38 @@ class MetadataManager:
             single_hash = run.get("dataset_hash")
             if isinstance(single_hash, str) and single_hash:
                 hashes.add(single_hash)
-            multi_hashes = run.get("dataset_hashes")
-            if isinstance(multi_hashes, dict):
-                for h in multi_hashes.values():
-                    if isinstance(h, str) and h:
-                        hashes.add(h)
+            for field_name in ("dataset_hashes", "extracted_content_hashes"):
+                multi_hashes = run.get(field_name)
+                if isinstance(multi_hashes, dict):
+                    for h in multi_hashes.values():
+                        if isinstance(h, str) and h:
+                            hashes.add(h)
         return hashes
+
+    def get_successful_extracted_files(self) -> list[Path]:
+        """Return existing extracted .txt paths from successful PDF training runs."""
+        history = self.load_history()
+        paths: list[Path] = []
+        seen: set[Path] = set()
+        for run in history["training_runs"]:
+            if run.get("status") != "success":
+                continue
+            details = run.get("dataset_details")
+            if not isinstance(details, list):
+                continue
+            for item in details:
+                if not isinstance(item, dict):
+                    continue
+                rel = item.get("extracted_file")
+                if not isinstance(rel, str) or not rel:
+                    continue
+                candidate = Path(rel)
+                if not candidate.is_absolute():
+                    candidate = (self.config.project_dir / candidate).resolve()
+                if candidate.is_file() and candidate not in seen:
+                    seen.add(candidate)
+                    paths.append(candidate)
+        return paths
 
     def get_last_successful_run(self) -> dict[str, Any] | None:
         history = self.load_history()

@@ -1,6 +1,6 @@
 # NeuralForge-Transformer — Automated Training Pipeline
 
-Modular, versioned, and automated training pipeline for the **NeuralForge DistilGPT2** causal language model (`distilbert/distilgpt2`).
+Modular, versioned, and automated training pipeline for the **NeuralForge DistilGPT2** causal language model (`distilbert/distilgpt2`), supporting both `.txt` and `.pdf` datasets.
 
 ---
 
@@ -9,9 +9,10 @@ Modular, versioned, and automated training pipeline for the **NeuralForge Distil
 ```text
 NeuralForge-Transformer/
 ├── main.py                  # Pipeline orchestrator (single entry point)
-├── config.py                # Centralized paths, hyperparameters, and replay settings
+├── config.py                # Centralized paths, hyperparameters, PDF & replay settings
+├── pdf_extractor.py         # Page-by-page PDF text extraction, cleaning, & OCR detection
 ├── model_loader.py          # Loads distilbert/distilgpt2 or latest local checkpoint
-├── data_processor.py        # Discovery, SHA-256 deduplication, streaming dataset, replay, archival
+├── data_processor.py          # Discovery, PDF extraction, SHA-256 dedup, streaming dataset, replay, archival
 ├── trainer.py               # Hugging Face Trainer execution (initial & incremental)
 ├── evaluator.py             # Validation loss & perplexity evaluation + baseline comparison
 ├── checkpoint_manager.py    # Versioned checkpoints, latest.json manifest, atomic final_model sync
@@ -21,8 +22,9 @@ NeuralForge-Transformer/
 ├── Dataset/
 │   └── data.txt             # Original V1 starter corpus
 ├── data/
-│   ├── incoming/            # Drop new .txt corpora here before running main.py
-│   └── trained_data/        # Archived processed datasets + training_history.json
+│   ├── incoming/            # Drop new .txt and .pdf datasets here before running main.py
+│   ├── processed/           # Extracted and cleaned .txt files generated from incoming PDFs
+│   └── trained_data/        # Archived original datasets + training_history.json
 └── Output/
     ├── checkpoints/         # Versioned checkpoints (version_001/, version_002/, ...)
     ├── final_model/         # Active promoted model loaded by the NeuralForge backend
@@ -33,62 +35,46 @@ NeuralForge-Transformer/
 
 ## How to Add Datasets
 
-1. Prepare one or more UTF-8 plain-text `.txt` files with paragraphs separated by blank lines (`\n\n`).
-2. Paragraphs must exceed `min_paragraph_chars` (`50` characters by default in `config.py`), and the batch must contain at least `min_paragraphs_required` (`3` paragraphs by default).
-3. Place the `.txt` file(s) inside:
+1. Supported input formats in `data/incoming/`:
+   - **Plain text (`.txt`)**: UTF-8 text with paragraphs separated by blank lines (`\n\n`).
+   - **PDF documents (`.pdf`)**: Text-based PDFs (extracted page by page into `data/processed/` via `pypdf`).
+2. Extracted/validated paragraphs must exceed `min_paragraph_chars` (`50` characters by default in `config.py`), and each training batch must yield at least `min_paragraphs_required` (`3` paragraphs).
+3. Place `.txt` and/or `.pdf` files inside:
    ```text
    NeuralForge-Transformer/data/incoming/
    ```
+
+### PDF Extraction & Limitations
+
+- **Streaming page-by-page processing**: Large PDFs are read and written page by page into `data/processed/<name>_<hash8>.txt` without modifying or removing the original PDFs in `data/incoming/`.
+- **Error & OCR handling**: Empty, corrupted, or encrypted PDFs raise explicit validation errors. Scanned image-only PDFs (or PDFs with embedded images and near-zero extractable text) are detected and rejected with a message indicating **OCR is required** before training.
 
 ---
 
 ## Running the Pipeline
 
-From `NeuralForge-Transformer/` (or from any working directory using the repository `.venv`):
+From `NeuralForge-Transformer/`:
 
 ```bash
 cd NeuralForge-Transformer
-../.venv/bin/python main.py
+../.venv/bin/python3 main.py
 ```
 
-### What `python main.py` Does
+### What `python3 main.py` Does
 
-1. **Exclusive Locking**: Acquires `.pipeline.lock` so two pipeline runs cannot process the same files concurrently.
-2. **Dataset Discovery & Deduplication**: Scans `data/incoming/*.txt`, validates UTF-8 and non-empty paragraphs, and skips files whose SHA-256 hash matches any prior successful run in `training_history.json` or file in `data/trained_data/`. If no new datasets exist, exits cleanly without training.
+1. **Exclusive Locking**: Acquires `.pipeline.lock` so concurrent runs cannot process the same files.
+2. **Dataset Discovery, PDF Extraction & Deduplication**: Scans `data/incoming/` for `.txt` and `.pdf` files, skips SHA-256 duplicates, extracts PDFs page by page into `data/processed/`, deduplicates extracted text content, and validates paragraph counts.
 3. **Initial Training vs. Incremental Fine-Tuning**:
-   - **No checkpoint exists**: Downloads/loads `distilbert/distilgpt2` and runs initial training (`num_train_epochs=5`, `learning_rate=5e-5`).
-   - **Existing checkpoint exists**: Loads the latest valid checkpoint locally (`local_files_only=True` from `Output/latest.json`, `Output/checkpoints/version_*`, or legacy `Output/final_model`) and runs incremental fine-tuning (`incremental_epochs=3`, `incremental_learning_rate=3e-5`).
+   - **No checkpoint exists**: Loads `distilbert/distilgpt2` and runs initial training (`num_train_epochs=5`, `learning_rate=5e-5`).
+   - **Existing checkpoint exists**: Loads the latest valid checkpoint locally (`local_files_only=True`) and runs incremental fine-tuning (`incremental_epochs=3`, `incremental_learning_rate=3e-5`).
 4. **Device Selection**: Uses Apple Silicon `mps` when available and compatible, `cuda` when available, or falls back to `cpu`.
-5. **Catastrophic Forgetting Mitigation (Replay)**: When `enable_replay=True` during incremental fine-tuning, `data_processor.py` reservoir-samples up to `replay_ratio` (`25%`, capped at `max_replay_samples=200`) paragraphs from archived `.txt` files in `data/trained_data/` and mixes them into the **training** split only (keeping validation strictly on the new data).
-
----
-
-## Checkpoint Versioning & Atomic Promotion
-
-- Candidate models are trained and saved into temporary staging directories (`Output/.staging_version_XXX/`).
-- Only after `evaluator.py` confirms a finite, healthy validation loss (`<= max_valid_eval_loss`) is the checkpoint atomically promoted to `Output/checkpoints/version_XXX/`.
-- `Output/latest.json` is atomically updated (`os.replace`) to point to the promoted version.
-- `Output/final_model/` is atomically swapped via a staging copy + backup rollback so the FastAPI backend always loads a complete, verified model.
-
----
-
-## Training History & Logs
-
-All training runs (both `"status": "success"` and `"status": "failed"`) are recorded in:
-
-```text
-NeuralForge-Transformer/data/trained_data/training_history.json
-```
-
-Each entry stores the version, dataset filename(s), SHA-256 hash(es), training type (`initial_training` or `incremental_fine_tuning`), source checkpoint, device, timestamps, hyperparameters, sample counts, `train_loss`, `validation_loss`, `validation_perplexity`, `previous_validation_loss`, checkpoint path, and status/error summary.
+5. **Catastrophic Forgetting Mitigation (Replay)**: When `enable_replay=True` during incremental fine-tuning, `data_processor.py` reservoir-samples paragraphs from archived `.txt` files and previously trained PDF extractions in `data/processed/`, mixing them into the **training** split only.
+6. **Evaluation, Atomic Promotion & Archival**: Evaluates validation loss, atomically promotes `Output/checkpoints/version_XXX/`, updates `Output/latest.json` and `Output/final_model/`, moves original `.txt`/`.pdf` files to `data/trained_data/`, and records full dataset details (page count, word count, hashes) in `data/trained_data/training_history.json`.
 
 ---
 
 ## Recovering From a Failed Training Run
 
-- **Previous checkpoint is preserved**: Failed training or invalid evaluation never overwrites `Output/latest.json`, `Output/final_model/`, or previously promoted `Output/checkpoints/version_*` directories.
-- **Incoming datasets stay in `data/incoming/`**: Datasets are moved to `data/trained_data/` **only** after successful evaluation and checkpoint promotion.
-- **To recover**:
-  1. Inspect `data/trained_data/training_history.json` and console logs for the `"error"` message.
-  2. Fix or remove any invalid/empty `.txt` file in `data/incoming/`.
-  3. Re-run `python main.py` — leftover `.staging_*` directories are automatically cleaned up on startup.
+- **Previous checkpoint is preserved**: Failed validation, corrupted/scanned PDFs, or interrupted runs never overwrite `Output/latest.json`, `Output/final_model/`, or prior `Output/checkpoints/version_*` directories.
+- **Incoming datasets stay in `data/incoming/`**: Original `.txt` and `.pdf` files are moved to `data/trained_data/` **only** after successful evaluation and promotion.
+- **To recover**: Inspect `data/trained_data/training_history.json`, remove or OCR any flagged PDF in `data/incoming/`, and re-run `python3 main.py`.

@@ -15,6 +15,7 @@ from data_processor import DataProcessor, DatasetValidationError
 from evaluator import evaluate_model
 from metadata_manager import MetadataManager
 from model_loader import load_model_for_training
+from pdf_extractor import PdfExtractionError
 from trainer import run_training
 
 logging.basicConfig(
@@ -99,6 +100,33 @@ def run_pipeline(config: PipelineConfig | None = None) -> int:
 
             incoming_names = [f.filename for f in scan.files_to_process]
             incoming_hashes = {f.filename: f.sha256 for f in scan.files_to_process}
+            extracted_content_hashes = {
+                f.filename: f.content_sha256 for f in scan.files_to_process
+            }
+            dataset_details = []
+            for f in scan.files_to_process:
+                rel_extracted = None
+                if f.extracted_txt_path is not None:
+                    try:
+                        rel_extracted = str(
+                            f.extracted_txt_path.relative_to(cfg.project_dir)
+                        )
+                    except ValueError:
+                        rel_extracted = str(f.extracted_txt_path)
+                dataset_details.append(
+                    {
+                        "filename": f.filename,
+                        "source_type": f.source_type,
+                        "sha256": f.sha256,
+                        "content_sha256": f.content_sha256,
+                        "num_pages": f.num_pages,
+                        "word_count": f.word_count,
+                        "paragraph_count": len(f.paragraph_refs),
+                        "extracted_file": rel_extracted,
+                        "processing_status": f.processing_status,
+                    }
+                )
+
             logger.info(
                 "Detected %d new dataset file(s): %s",
                 len(incoming_names),
@@ -194,6 +222,8 @@ def run_pipeline(config: PipelineConfig | None = None) -> int:
                     else None
                 ),
                 "dataset_hashes": incoming_hashes,
+                "extracted_content_hashes": extracted_content_hashes,
+                "dataset_details": dataset_details,
                 "training_type": training_type,
                 "source_checkpoint": (
                     f"version_{latest_version:03d}"
@@ -227,7 +257,7 @@ def run_pipeline(config: PipelineConfig | None = None) -> int:
             )
             return 0
 
-        except DatasetValidationError as exc:
+        except (DatasetValidationError, PdfExtractionError) as exc:
             logger.error("Dataset validation failed: %s", exc)
             failed_names = incoming_names or sorted(
                 p.name

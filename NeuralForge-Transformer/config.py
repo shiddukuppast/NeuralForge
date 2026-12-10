@@ -17,6 +17,9 @@ class PipelineConfig:
     project_dir: Path = BASE_DIR
     data_dir: Path = field(default_factory=lambda: BASE_DIR / "data")
     incoming_dir: Path = field(default_factory=lambda: BASE_DIR / "data" / "incoming")
+    processed_dir: Path = field(
+        default_factory=lambda: BASE_DIR / "data" / "processed"
+    )
     trained_data_dir: Path = field(
         default_factory=lambda: BASE_DIR / "data" / "trained_data"
     )
@@ -38,9 +41,10 @@ class PipelineConfig:
     )
 
     # Supported dataset settings
-    supported_extensions: tuple[str, ...] = (".txt",)
+    supported_extensions: tuple[str, ...] = (".txt", ".pdf")
     min_paragraph_chars: int = 50
     min_paragraphs_required: int = 3
+    scanned_pdf_min_chars_per_page: int = 25
     validation_ratio: float = 0.2
     random_seed: int = 42
 
@@ -67,6 +71,7 @@ class PipelineConfig:
     def ensure_directories(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.incoming_dir.mkdir(parents=True, exist_ok=True)
+        self.processed_dir.mkdir(parents=True, exist_ok=True)
         self.trained_data_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.checkpoints_dir.mkdir(parents=True, exist_ok=True)
